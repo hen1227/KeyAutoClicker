@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		FE2D58AA29D86ED10078BC8A /* NewMacroItem.xib in Resources */ = {isa = PBXBuildFile; fileRef = FE2D58A929D86ED10078BC8A /* NewMacroItem.xib */; };
 		FE9F6AEA29D4A7ED00D1A772 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE9F6AE929D4A7ED00D1A772 /* AppDelegate.swift */; };
 		FE9F6AEC29D4A7ED00D1A772 /* ViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE9F6AEB29D4A7ED00D1A772 /* ViewController.swift */; };
 		FE9F6AEE29D4A7EF00D1A772 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = FE9F6AED29D4A7EF00D1A772 /* Assets.xcassets */; };
@@ -14,6 +15,8 @@
 		FE9F6AFC29D4A7F000D1A772 /* AutoClickerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE9F6AFB29D4A7F000D1A772 /* AutoClickerTests.swift */; };
 		FE9F6B0629D4A7F000D1A772 /* AutoClickerUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE9F6B0529D4A7F000D1A772 /* AutoClickerUITests.swift */; };
 		FE9F6B0829D4A7F000D1A772 /* AutoClickerUITestsLaunchTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE9F6B0729D4A7F000D1A772 /* AutoClickerUITestsLaunchTests.swift */; };
+		FE9F6B1629D4AEF200D1A772 /* KeyShortcut.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE9F6B1529D4AEF200D1A772 /* KeyShortcut.swift */; };
+		FE9F6B1A29D5217600D1A772 /* MacroItem.xib in Resources */ = {isa = PBXBuildFile; fileRef = FE9F6B1929D5217600D1A772 /* MacroItem.xib */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -34,6 +37,7 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		FE2D58A929D86ED10078BC8A /* NewMacroItem.xib */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = file.xib; path = NewMacroItem.xib; sourceTree = "<group>"; };
 		FE9F6AE629D4A7ED00D1A772 /* AutoClicker.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = AutoClicker.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		FE9F6AE929D4A7ED00D1A772 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 		FE9F6AEB29D4A7ED00D1A772 /* ViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ViewController.swift; sourceTree = "<group>"; };
@@ -45,6 +49,9 @@
 		FE9F6B0129D4A7F000D1A772 /* AutoClickerUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = AutoClickerUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		FE9F6B0529D4A7F000D1A772 /* AutoClickerUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AutoClickerUITests.swift; sourceTree = "<group>"; };
 		FE9F6B0729D4A7F000D1A772 /* AutoClickerUITestsLaunchTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AutoClickerUITestsLaunchTests.swift; sourceTree = "<group>"; };
+		FE9F6B1429D4A84B00D1A772 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		FE9F6B1529D4AEF200D1A772 /* KeyShortcut.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = KeyShortcut.swift; sourceTree = "<group>"; };
+		FE9F6B1929D5217600D1A772 /* MacroItem.xib */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = file.xib; path = MacroItem.xib; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -95,10 +102,14 @@
 		FE9F6AE829D4A7ED00D1A772 /* AutoClicker */ = {
 			isa = PBXGroup;
 			children = (
+				FE9F6B1429D4A84B00D1A772 /* Info.plist */,
 				FE9F6AE929D4A7ED00D1A772 /* AppDelegate.swift */,
 				FE9F6AEB29D4A7ED00D1A772 /* ViewController.swift */,
+				FE9F6B1529D4AEF200D1A772 /* KeyShortcut.swift */,
 				FE9F6AED29D4A7EF00D1A772 /* Assets.xcassets */,
 				FE9F6AEF29D4A7EF00D1A772 /* Main.storyboard */,
+				FE9F6B1929D5217600D1A772 /* MacroItem.xib */,
+				FE2D58A929D86ED10078BC8A /* NewMacroItem.xib */,
 				FE9F6AF229D4A7EF00D1A772 /* AutoClicker.entitlements */,
 			);
 			path = AutoClicker;
@@ -225,8 +236,10 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				FE2D58AA29D86ED10078BC8A /* NewMacroItem.xib in Resources */,
 				FE9F6AEE29D4A7EF00D1A772 /* Assets.xcassets in Resources */,
 				FE9F6AF129D4A7EF00D1A772 /* Main.storyboard in Resources */,
+				FE9F6B1A29D5217600D1A772 /* MacroItem.xib in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -253,6 +266,7 @@
 			files = (
 				FE9F6AEC29D4A7ED00D1A772 /* ViewController.swift in Sources */,
 				FE9F6AEA29D4A7ED00D1A772 /* AppDelegate.swift in Sources */,
+				FE9F6B1629D4AEF200D1A772 /* KeyShortcut.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -418,13 +432,19 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = NO;
 				CODE_SIGN_ENTITLEMENTS = AutoClicker/AutoClicker.entitlements;
+				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 6;
 				DEVELOPMENT_TEAM = 5BHAWQJGY5;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = AutoClicker/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = KeyAutoClicker;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
+				INFOPLIST_KEY_NSAppleEventsUsageDescription = "This app requires accessibility access to auto-click.";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				INFOPLIST_KEY_NSMainStoryboardFile = Main;
 				INFOPLIST_KEY_NSPrincipalClass = NSApplication;
@@ -432,9 +452,10 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.henhen1227.AutoClicker;
+				MARKETING_VERSION = 1.2.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.henhen1227.KeyAutoClicker;
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				PROVISIONING_PROFILE_SPECIFIER = "";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
 			};
@@ -445,13 +466,19 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = NO;
 				CODE_SIGN_ENTITLEMENTS = AutoClicker/AutoClicker.entitlements;
+				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 6;
 				DEVELOPMENT_TEAM = 5BHAWQJGY5;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = AutoClicker/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = KeyAutoClicker;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
+				INFOPLIST_KEY_NSAppleEventsUsageDescription = "This app requires accessibility access to auto-click.";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				INFOPLIST_KEY_NSMainStoryboardFile = Main;
 				INFOPLIST_KEY_NSPrincipalClass = NSApplication;
@@ -459,9 +486,10 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.henhen1227.AutoClicker;
+				MARKETING_VERSION = 1.2.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.henhen1227.KeyAutoClicker;
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				PROVISIONING_PROFILE_SPECIFIER = "";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
 			};

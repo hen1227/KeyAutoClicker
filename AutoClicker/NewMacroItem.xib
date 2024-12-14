@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<document type="com.apple.InterfaceBuilder3.Cocoa.XIB" version="3.0" toolsVersion="32700.99.1234" targetRuntime="MacOSX.Cocoa" propertyAccessControl="none" useAutolayout="YES" customObjectInstantitationMethod="direct">
+    <dependencies>
+        <deployment identifier="macosx"/>
+        <plugIn identifier="com.apple.InterfaceBuilder.CocoaPlugin" version="22690"/>
+        <capability name="documents saved in the Xcode 8 format" minToolsVersion="8.0"/>
+    </dependencies>
+    <objects>
+        <customObject id="-2" userLabel="File's Owner" customClass="NewMacroItem" customModule="AutoClicker" customModuleProvider="target">
+            <connections>
+                <outlet property="view" destination="Hz6-mo-xeY" id="7MR-2j-zJ0"/>
+            </connections>
+        </customObject>
+        <customObject id="-1" userLabel="First Responder" customClass="FirstResponder"/>
+        <customObject id="-3" userLabel="Application" customClass="NSObject"/>
+        <customView id="Hz6-mo-xeY">
+            <rect key="frame" x="0.0" y="0.0" width="400" height="100"/>
+            <autoresizingMask key="autoresizingMask" flexibleMinX="YES" flexibleMaxX="YES" flexibleMinY="YES" flexibleMaxY="YES"/>
+            <subviews>
+                <view identifier="SoundItem" id="rAd-rj-2t7">
+                    <rect key="frame" x="0.0" y="0.0" width="400" height="100"/>
+                    <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
+                    <subviews>
+                        <button verticalHuggingPriority="750" translatesAutoresizingMaskIntoConstraints="NO" id="ZgI-io-p6J">
+                            <rect key="frame" x="20" y="20" width="360" height="60"/>
+                            <buttonCell key="cell" type="bevel" title="New Macro" bezelStyle="regularSquare" imagePosition="overlaps" alignment="center" inset="2" id="1Be-Xi-3yo">
+                                <behavior key="behavior" pushIn="YES" lightByBackground="YES" lightByGray="YES"/>
+                                <font key="font" metaFont="systemSemibold" size="16"/>
+                            </buttonCell>
+                            <connections>
+                                <action selector="CreateNewMacro:" target="-2" id="ThH-Fe-t6W"/>
+                            </connections>
+                        </button>
+                    </subviews>
+                    <constraints>
+                        <constraint firstAttribute="bottom" secondItem="ZgI-io-p6J" secondAttribute="bottom" constant="20" symbolic="YES" id="35S-39-VhF"/>
+                        <constraint firstItem="ZgI-io-p6J" firstAttribute="top" secondItem="rAd-rj-2t7" secondAttribute="top" constant="20" symbolic="YES" id="ATl-nQ-MOc"/>
+                        <constraint firstAttribute="trailing" secondItem="ZgI-io-p6J" secondAttribute="trailing" constant="20" symbolic="YES" id="AnQ-Yj-FaF"/>
+                        <constraint firstItem="ZgI-io-p6J" firstAttribute="leading" secondItem="rAd-rj-2t7" secondAttribute="leading" constant="20" symbolic="YES" id="Xda-Rf-4HU"/>
+                    </constraints>
+                </view>
+            </subviews>
+            <point key="canvasLocation" x="99" y="28"/>
+        </customView>
+    </objects>
+</document>
