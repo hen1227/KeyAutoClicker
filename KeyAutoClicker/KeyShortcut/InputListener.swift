@@ -13,14 +13,19 @@ class InputListener {
     private var recordingMonitor: Any?
     private var shortcuts: [(KeyShortcut, () -> Void)] = []
 
-    private(set) var recordedEvents: [NSEvent] = []
+    struct RecordedEvent {
+        let event: NSEvent
+        let timestamp: TimeInterval
+    }
+
+    private(set) var recordedEvents: [RecordedEvent] = []
     private var isRecording = false
     private var startRecordingKey: KeyShortcut?
     private var countdown: Int = 3
     private var onStartRecording: (() -> Void)?
     private var onStopRecording: (() -> Void)?
     private var countdownTimer: Timer?
-    private var recordingStartTime: Date?
+    private var recordingStartTime: TimeInterval?
 
     static let eventTypesMask: NSEvent.EventTypeMask = [
         .keyDown, .keyUp,
@@ -89,7 +94,7 @@ class InputListener {
         }
 
         if isRecording {
-            recordedEvents.append(event)
+            record(event: event)
         }
 
         for (shortcut, action) in shortcuts {
@@ -116,17 +121,20 @@ class InputListener {
     func startRecording() {
         recordedEvents.removeAll()
         isRecording = true
-        
-        recordingStartTime = Date.now
+
+        recordingStartTime = ProcessInfo.processInfo.systemUptime
         onStartRecording?()
 
         recordingMonitor = NSEvent.addGlobalMonitorForEvents(matching: Self.eventTypesMask) { [weak self] event in
-            guard let self else { return }
-            print(event)
-            if self.isRecording {
-                self.recordedEvents.append(event)
-            }
+            self?.record(event: event)
         }
+    }
+
+    private func record(event: NSEvent) {
+        guard isRecording, let start = recordingStartTime else { return }
+        let timestamp = event.timestamp - start
+        let recorded = RecordedEvent(event: event, timestamp: timestamp)
+        recordedEvents.append(recorded)
     }
 
     func stopRecording() {
@@ -143,11 +151,10 @@ class InputListener {
     }
     
     
-    func toSequenceAction(from startTime: TimeInterval?) -> SequenceAction {
-        guard let start = startTime else { return SequenceAction() }
-
-        let actions: [TimedInputAction] = recordedEvents.compactMap { event in
-            let timestamp = event.timestamp - start
+    func toSequenceAction() -> SequenceAction {
+        let actions: [TimedInputAction] = recordedEvents.compactMap { recorded in
+            let event = recorded.event
+            let timestamp = recorded.timestamp
             let action: AnyMacroAction?
 
             switch event.type {
