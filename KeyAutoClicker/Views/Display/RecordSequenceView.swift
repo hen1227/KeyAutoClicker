@@ -5,7 +5,6 @@ struct SequenceRecorderView: View {
 
     @State private var startStopShortcut: KeyShortcut = .never
     @State private var isRecording = false
-    @State private var startTime: TimeInterval?
     @State private var timer: Timer?
     
     let recordingNotificationUUID: UUID = UUID()
@@ -42,7 +41,8 @@ struct SequenceRecorderView: View {
                     }
                     
                     ForEach(appState.inputListener.recordedEvents.indices, id: \.self) { i in
-                        let event = appState.inputListener.recordedEvents[i]
+                        let recorded = appState.inputListener.recordedEvents[i]
+                        let event = recorded.event
                         HStack {
                             ForEach(columns, id: \.self) { type in
                                 ZStack {
@@ -70,14 +70,14 @@ struct SequenceRecorderView: View {
                     
                     HStack {
                         Button("▶️ Play Sequence") {
-                            let sequence = appState.inputListener.toSequenceAction(from: startTime)
+                            let sequence = appState.inputListener.toSequenceAction()
                             MacroExecutor.shared.executeSequence(action: sequence) {
                                 print("✅ Playback finished")
                             }
                         }
                         
                         Button("💾 Save to Macros") {
-                            let sequence = appState.inputListener.toSequenceAction(from: startTime)
+                            let sequence = appState.inputListener.toSequenceAction()
                             let macro = Macro(name: "Manual Save Sequence", action: AnyMacroAction(sequence))
                             appState.macros.append(macro)
                             appState.saveMacros()
@@ -114,7 +114,7 @@ struct SequenceRecorderView: View {
                 duration: 3
             )
             
-            let sequence = appState.inputListener.toSequenceAction(from: startTime)
+            let sequence = appState.inputListener.toSequenceAction()
             let macro = Macro(name: "Recorded Sequence", action: AnyMacroAction(sequence))
             appState.macros.append(macro)
             appState.saveMacros()
@@ -125,7 +125,6 @@ struct SequenceRecorderView: View {
                 countdown: 3,
                 onStart: {
                     isRecording = true
-                    startTime = ProcessInfo.processInfo.systemUptime
                     NotificationManager.shared.showPopup(
                         title: "Recording Started",
                         subtitle: "Now tracking inputs...",

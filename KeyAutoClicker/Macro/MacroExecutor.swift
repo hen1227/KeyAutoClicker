@@ -240,14 +240,16 @@ class MacroExecutor {
         let sortedActions = actions.sorted { $0.timestamp < $1.timestamp }
 
         // Execute each action with the appropriate delay
-        var lastTime: TimeInterval = 0
+        var lastTimestamp: TimeInterval = 0
+        var accumulatedDelay: TimeInterval = 0
 
         for (index, timedAction) in sortedActions.enumerated() {
-            // Calculate delay since last action
-            let delay = (timedAction.timestamp - lastTime) / speed
-            lastTime = timedAction.timestamp
+            // Calculate delay since last action and accumulate it
+            let stepDelay = (timedAction.timestamp - lastTimestamp) / speed
+            accumulatedDelay += stepDelay
+            lastTimestamp = timedAction.timestamp
 
-            DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+            DispatchQueue.main.asyncAfter(deadline: .now() + accumulatedDelay) {
                 // Execute the individual action
                 self.executeAction(timedAction.action) {
                     // If this is the last action, call completion
