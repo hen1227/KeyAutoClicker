@@ -1,0 +1,476 @@
+//
+//  MacroEditorViewModelTests.swift
+//  KeyAutoClicker
+//
+//  Created by Henry Abrahamsen on 11/7/25.
+//
+
+@testable import KeyAutoClicker
+import XCTest
+import Combine
+
+@MainActor
+final class MacroEditorViewModelTests: XCTestCase {
+    
+    // MARK: - Properties
+    
+    var sut: MacroEditorViewModel!
+    var mockSoundService: MockSoundService!
+    var mockNotificationService: MockNotificationService!
+    var testMacro: Macro!
+    var cancellables: Set<AnyCancellable>!
+    
+    // MARK: - Setup/Teardown
+    
+    override func setUp() async throws {
+        try await super.setUp()
+        
+        mockSoundService = MockSoundService()
+        mockNotificationService = MockNotificationService()
+        testMacro = Macro(name: "Test Macro", action: AnyMacroAction(MouseClickAction()))
+        cancellables = Set<AnyCancellable>()
+    }
+    
+    override func tearDown() async throws {
+        sut = nil
+        mockSoundService = nil
+        mockNotificationService = nil
+        testMacro = nil
+        cancellables = nil
+        try await super.tearDown()
+    }
+    
+    // Helper to create a fresh SUT
+    private func createSUT(macro: Macro, isNew: Bool, onComplete: @escaping (Macro) -> Void = { _ in }) {
+        sut = MacroEditorViewModel(
+            macro: macro,
+            isNew: isNew,
+            onComplete: onComplete,
+            soundService: mockSoundService,
+            notificationService: mockNotificationService
+        )
+    }
+    
+    // MARK: - Initialization Tests
+    
+    func testInitialization_SetsCorrectInitialValues() {
+        // Given
+        createSUT(macro: testMacro, isNew: true)
+        
+        // Then
+        XCTAssertEqual(sut.macro.name, "Test Macro")
+        XCTAssertTrue(sut.isNew)
+        XCTAssertEqual(sut.delayInput, "100")
+        XCTAssertEqual(sut.cpsInput, "10.00")
+        XCTAssertFalse(sut.isEditingTiming)
+    }
+    
+    func testInitialization_WithExistingMacro_SetsCorrectValues() {
+        // Given
+        var existingMacro = testMacro!
+        existingMacro.delay = 500
+        
+        // When
+        createSUT(macro: existingMacro, isNew: false)
+        
+        // Then
+        XCTAssertFalse(sut.isNew)
+        XCTAssertEqual(sut.delayInput, "500")
+        XCTAssertEqual(sut.cpsInput, "2.00")
+    }
+    
+    // MARK: - Key Shortcut Tests
+    
+    func testUpdateKeyShortcut_UpdatesMacroShortcut() {
+        // Given
+        createSUT(macro: testMacro, isNew: true)
+        let shortcut = KeyShortcut(key: "A", modifiers: [], keyCode: 0)
+        
+        // When
+        sut.updateKeyShortcut(shortcut)
+        
+        // Then
+        XCTAssertEqual(sut.macro.keyShortcut.key, "A")
+    }
+    
+    func testUpdateKeyShortcut_WithNil_SetsNeverShortcut() {
+        // Given
+        createSUT(macro: testMacro, isNew: true)
+        
+        // When
+        sut.updateKeyShortcut(nil)
+        
+        // Then
+        XCTAssertTrue(sut.macro.keyShortcut.isNever)
+    }
+    
+    func testUpdateKeyShortcut_CallsUpdateHandler() {
+        // Given
+        var handlerCalled = false
+        var receivedShortcut: KeyShortcut?
+        
+        let localSUT = MacroEditorViewModel(
+            macro: testMacro,
+            isNew: true,
+            soundService: mockSoundService,
+            notificationService: mockNotificationService,
+            shortcutsUpdateHandler: { wrapper in
+                handlerCalled = true
+                receivedShortcut = wrapper
+            }
+        )
+        
+        let shortcut = KeyShortcut(key: "B", modifiers: [], keyCode: 1)
+        
+        // When
+        localSUT.updateKeyShortcut(shortcut)
+        
+        // Then
+        XCTAssertTrue(handlerCalled)
+        XCTAssertNotNil(receivedShortcut)
+        XCTAssertEqual(receivedShortcut?.key, "B")
+    }
+    
+    // MARK: - Sound Tests
+    
+    func testTestSound_CallsSoundService() async {
+        // Given
+        createSUT(macro: testMacro, isNew: true)
+        
+        // When
+        await sut.testSound("Ping")
+        
+        // Then
+        XCTAssertEqual(mockSoundService.playSoundCallCount, 1)
+    }
+    
+    func testPlayStartSound_PlaysCorrectSound() async {
+        // Given
+        createSUT(macro: testMacro, isNew: true)
+        sut.macro.soundOnStart = "Glass"
+        
+        // When
+        await sut.playStartSound()
+        
+        // Then
+        XCTAssertEqual(mockSoundService.playSoundCallCount, 1)
+    }
+    
+    func testPlayClickSound_PlaysCorrectSound() async {
+        // Given
+        createSUT(macro: testMacro, isNew: true)
+        sut.macro.soundOnClick = "Basso"
+        
+        // When
+        await sut.playClickSound()
+        
+        // Then
+        XCTAssertEqual(mockSoundService.playSoundCallCount, 1)
+    }
+    
+    func testOnSoundChanged_TestsSound() async {
+        // Given
+        createSUT(macro: testMacro, isNew: true)
+        
+        // When
+        await sut.onSoundChanged("Pop")
+        
+        // Then
+        XCTAssertEqual(mockSoundService.playSoundCallCount, 1)
+    }
+    
+    // MARK: - Delay/CPS Tests
+    
+    func testUpdateDelay_UpdatesMacroDelay() {
+        // Given
+        createSUT(macro: testMacro, isNew: true)
+        
+        // When
+        sut.updateDelay("2000")
+        
+        // Then
+        XCTAssertEqual(sut.macro.delay, 2000)
+        XCTAssertEqual(sut.delayInput, "2000")
+        XCTAssertEqual(sut.cpsInput, "0.50")
+        XCTAssertTrue(sut.isEditingTiming)
+    }
+    
+    func testUpdateCPS_UpdatesMacroDelay() {
+        // Given
+        createSUT(macro: testMacro, isNew: true)
+        
+        // When
+        sut.updateCPS("5")
+        
+        // Then
+        XCTAssertEqual(sut.macro.delay, 200)
+        XCTAssertEqual(sut.delayInput, "200")
+        XCTAssertEqual(sut.cpsInput, "5")
+        XCTAssertTrue(sut.isEditingTiming)
+    }
+    
+    func testUpdateCPS_WithZero_DoesNotCrash() {
+        // Given
+        createSUT(macro: testMacro, isNew: true)
+        
+        // When
+        sut.updateCPS("0")
+        
+        // Then
+        XCTAssertEqual(sut.macro.delay, 100) // Original value
+    }
+    
+    func testFinishTimingEdit_ClampsValuesToValidRange() {
+        // Given
+        createSUT(macro: testMacro, isNew: true)
+        
+        // When (Test upper limit)
+        sut.updateDelay("10") // 100 CPS - should clamp to 30
+        sut.finishTimingEdit()
+        
+        // Then
+        XCTAssertEqual(sut.cpsInput, "30.00")
+        XCTAssertFalse(sut.isEditingTiming)
+        
+        // When (Test lower limit)
+        sut.updateDelay("100000000") // Very low CPS
+        sut.finishTimingEdit()
+        
+        // Then
+        let cps = 1000.0 / sut.macro.delay
+        XCTAssertGreaterThanOrEqual(cps, 0.00001)
+    }
+    
+    // MARK: - Repeat Count Tests
+    
+    func testToggleIndefiniteRepeat_ToIndefinite() {
+        // Given
+        createSUT(macro: testMacro, isNew: true)
+        sut.macro.repeatCount = 5
+        
+        // When
+        sut.toggleIndefiniteRepeat(true)
+        
+        // Then
+        XCTAssertEqual(sut.macro.repeatCount, -1)
+    }
+    
+    func testToggleIndefiniteRepeat_ToFinite() {
+        // Given
+        createSUT(macro: testMacro, isNew: true)
+        sut.macro.repeatCount = -1
+        
+        // When
+        sut.toggleIndefiniteRepeat(false)
+        
+        // Then
+        XCTAssertEqual(sut.macro.repeatCount, 1)
+    }
+    
+    // MARK: - Save Tests
+    
+    func testSave_CallsOnComplete() async {
+        // Given
+        var completeCalled = false
+        var receivedMacro: Macro?
+        
+        // Use the SUT helper, but this time pass in a closure
+        createSUT(macro: testMacro, isNew: true) { macro in
+            completeCalled = true
+            receivedMacro = macro
+        }
+        
+        sut.macro.name = "Modified"
+        
+        // When
+        await sut.save()
+        
+        // Then
+        XCTAssertTrue(completeCalled)
+        XCTAssertEqual(receivedMacro?.name, "Modified")
+    }
+    
+    // MARK: - Mouse Click Action Tests
+    
+
+    func testUpdateMouseRandomMovement_UpdatesAction() {
+        // Given
+        createSUT(macro: testMacro, isNew: true)
+        
+        // When
+        sut.updateMouseRandomMovement(true)
+        
+        // Then
+        XCTAssertTrue(sut.mouseClickAction?.moveMouse ?? false)
+    }
+    
+    func testUpdateMouseMoveRange_UpdatesAction() {
+        // Given
+        createSUT(macro: testMacro, isNew: true)
+        
+        // When
+        sut.updateMouseMoveRange(10)
+        
+        // Then
+        XCTAssertEqual(sut.mouseClickAction?.moveRange, -10...10)
+    }
+    
+    func testUpdateMouseFlipY_UpdatesAction() {
+        // Given
+        createSUT(macro: testMacro, isNew: true)
+        
+        // When
+        sut.updateMouseFlipY(true)
+        
+        // Then
+        XCTAssertTrue(sut.mouseClickAction?.flipY ?? false)
+    }
+    
+    // MARK: - Key Press Action Tests
+    
+    func testKeyPressAction_ReturnsNilForMouseClickMacro() {
+        // Given
+        createSUT(macro: testMacro, isNew: true)
+        
+        // Then
+        XCTAssertNil(sut.keyPressAction)
+    }
+    
+    func testUpdateKeyPressKey_UpdatesAction() {
+        // Given
+        let keyPressMacro = Macro(name: "Key Press", action: AnyMacroAction(KeyPressAction()))
+        createSUT(macro: keyPressMacro, isNew: true)
+        
+        let shortcut = KeyShortcut(key: "Space", modifiers: [], keyCode: 49)
+        
+        // When
+        sut.updateKeyPressKey(shortcut)
+        
+        // Then
+        XCTAssertEqual(sut.keyPressAction?.simulatedKey.key, "Space")
+    }
+    
+
+    // MARK: - Binding Tests
+    
+    func testDelayInputBinding_Get() {
+        // Given
+        createSUT(macro: testMacro, isNew: true)
+        
+        // Then
+        let binding = sut.delayInputBinding
+        XCTAssertEqual(binding.wrappedValue, "100")
+    }
+    
+    func testDelayInputBinding_Set() {
+        // Given
+        createSUT(macro: testMacro, isNew: true)
+        let binding = sut.delayInputBinding
+        
+        // When
+        binding.wrappedValue = "500"
+        
+        // Then
+        XCTAssertEqual(sut.macro.delay, 500)
+        XCTAssertTrue(sut.isEditingTiming)
+    }
+    
+    func testCPSInputBinding_Get() {
+        // Given
+        createSUT(macro: testMacro, isNew: true)
+        
+        // Then
+        let binding = sut.cpsInputBinding
+        XCTAssertEqual(binding.wrappedValue, "10.00")
+    }
+    
+    func testCPSInputBinding_Set() {
+        // Given
+        createSUT(macro: testMacro, isNew: true)
+        let binding = sut.cpsInputBinding
+        
+        // When
+        binding.wrappedValue = "10"
+        
+        // Then
+        XCTAssertEqual(sut.macro.delay, 100)
+        XCTAssertTrue(sut.isEditingTiming)
+    }
+    
+    func testKeyShortcutBinding() {
+        // Given
+        createSUT(macro: testMacro, isNew: true)
+        let binding = sut.keyShortcutBinding
+        let shortcut = KeyShortcut(key: "F", modifiers: [], keyCode: 3)
+        
+        // When
+        binding.wrappedValue = shortcut
+        
+        // Then
+        XCTAssertEqual(sut.macro.keyShortcut.key, "F")
+    }
+    
+    func testIndefiniteRepeatBinding() {
+        // Given
+        createSUT(macro: testMacro, isNew: true)
+        let binding = sut.indefiniteRepeatBinding
+        
+        // Then
+        XCTAssertFalse(binding.wrappedValue)
+        
+        // When
+        binding.wrappedValue = true
+        
+        // Then
+        XCTAssertEqual(sut.macro.repeatCount, -1)
+        
+        // When
+        binding.wrappedValue = false
+        
+        // Then
+        XCTAssertEqual(sut.macro.repeatCount, 1)
+    }
+    
+    // MARK: - Computed Properties Tests
+    
+    func testNotificationDescription_None() {
+        // Given
+        createSUT(macro: testMacro, isNew: true)
+        
+        // When
+        sut.macro.notificationPersistence = .none
+        
+        // Then
+        XCTAssertEqual(sut.notificationDescription, "No popups will be shown")
+    }
+    
+    func testNotificationDescription_StartAndEnd() {
+        // Given
+        createSUT(macro: testMacro, isNew: true)
+        
+        // When
+        sut.macro.notificationPersistence = .startAndEnd
+        
+        // Then
+        XCTAssertEqual(sut.notificationDescription, "Will show a popup when the macro starts and stops")
+    }
+    
+    func testNotificationDescription_WhileRunning() {
+        // Given
+        createSUT(macro: testMacro, isNew: true)
+        
+        // When
+        sut.macro.notificationPersistence = .whileRunning
+        
+        // Then
+        XCTAssertEqual(sut.notificationDescription, "Will show a popup the entire time the macro is running")
+    }
+    
+    func testAvailableSounds_ReturnsServiceSounds() {
+        // Given
+        createSUT(macro: testMacro, isNew: true)
+        
+        // Then
+        XCTAssertEqual(sut.availableSounds, mockSoundService.availableSounds)
+    }
+}

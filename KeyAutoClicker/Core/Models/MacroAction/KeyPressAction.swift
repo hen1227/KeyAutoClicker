@@ -1,0 +1,94 @@
+//
+//  KeyPressAction.swift
+//  KeyAutoClicker
+//
+//  Created by Henry Abrahamsen on 10/22/25.
+//
+
+import Foundation
+import AppKit
+
+struct KeyPressAction: MacroAction, Equatable {
+    var id = UUID()
+    var name: String = "Key Press"
+    var description: String {
+        let stringValue = simulatedKey.displayString
+        var desc = "Press \"\(stringValue)\""
+        if stringValue == " " {
+            desc = "Press Space"
+        }
+        return desc
+    }
+    
+    var type: MacroActionType { .keyPress }
+    var icon: String { "keyboard" }
+
+    var keyShortcut: KeyShortcut = .never
+    var simulatedKey: KeyShortcut = .never
+    
+    // Explicit modifier flags at the time of the key press
+    // This helps ensure correct modifier state during playback
+    var modifierFlags: NSEvent.ModifierFlags?
+    
+    // MARK: - Initializers
+    
+    /// Default initializer - creates an empty key press (no key set)
+    init() {
+        // Uses all default values
+    }
+    
+    /// Key press from KeyShortcutCodable (for compatibility)
+    /// - Parameters:
+    ///   - simulatedKey: The key wrapper to simulate
+    init(
+        simulatedKey: KeyShortcut
+    ) {
+        self.simulatedKey = simulatedKey
+    }
+    
+    /// Full customizable initializer
+    /// - Parameters:
+    ///   - simulatedKey: The key wrapper to simulate
+    ///   - modifierFlags: Optional explicit modifier flags
+    init(
+        simulatedKey: KeyShortcut,
+        modifierFlags: NSEvent.ModifierFlags? = nil
+    ) {
+        self.simulatedKey = simulatedKey
+        self.modifierFlags = modifierFlags
+    }
+    
+    // MARK: - Codable
+    
+    enum CodingKeys: String, CodingKey {
+        case id, name, keyShortcut, simulatedKey, modifierFlags
+    }
+    
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(UUID.self, forKey: .id)
+        name = try container.decode(String.self, forKey: .name)
+        keyShortcut = try container.decode(KeyShortcut.self, forKey: .keyShortcut)
+        simulatedKey = try container.decode(KeyShortcut.self, forKey: .simulatedKey)
+        
+        // Decode modifier flags if present
+        if let rawFlags = try container.decodeIfPresent(UInt.self, forKey: .modifierFlags) {
+            modifierFlags = NSEvent.ModifierFlags(rawValue: rawFlags)
+        } else {
+            modifierFlags = nil
+        }
+    }
+    
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(id, forKey: .id)
+        try container.encode(name, forKey: .name)
+        try container.encode(keyShortcut, forKey: .keyShortcut)
+        try container.encode(simulatedKey, forKey: .simulatedKey)
+        
+        // Encode modifier flags if present
+        if let flags = modifierFlags {
+            try container.encode(flags.rawValue, forKey: .modifierFlags)
+        }
+    }
+}

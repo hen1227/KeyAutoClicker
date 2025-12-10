@@ -1,0 +1,121 @@
+{
+  "fill-specializations" : [
+    {
+      "value" : {
+        "automatic-gradient" : "srgb:0.21194,0.27385,0.60754,1.00000"
+      }
+    },
+    {
+      "appearance" : "dark",
+      "value" : {
+        "automatic-gradient" : "display-p3:0.06493,0.00645,0.17154,1.00000"
+      }
+    }
+  ],
+  "groups" : [
+    {
+      "layers" : [
+        {
+          "hidden" : false,
+          "image-name" : "cursor_rotated.png",
+          "name" : "cursor_rotated",
+          "position" : {
+            "scale" : 0.7,
+            "translation-in-points" : [
+              -196.862654018331,
+              197.18648172249527
+            ]
+          }
+        },
+        {
+          "blend-mode" : "normal",
+          "image-name" : "white-circle.png",
+          "name" : "white-circle",
+          "opacity" : 0.5,
+          "position" : {
+            "scale" : 0.4,
+            "translation-in-points" : [
+              -197.91443860769454,
+              -197.04234151833103
+            ]
+          }
+        },
+        {
+          "image-name" : "white-circle 2.png",
+          "name" : "white-circle 2",
+          "opacity" : 0.4,
+          "position" : {
+            "scale" : 0.7,
+            "translation-in-points" : [
+              -199.74130250923207,
+              -197.26506167648532
+            ]
+          }
+        },
+        {
+          "hidden" : true,
+          "image-name" : "cursor_rotated 2.png",
+          "name" : "cursor_rotated 2",
+          "position" : {
+            "scale" : 0.75,
+            "translation-in-points" : [
+              -70.46709299400581,
+              70.71416754831797
+            ]
+          }
+        }
+      ],
+      "shadow" : {
+        "kind" : "neutral",
+        "opacity" : 0.5
+      },
+      "translucency" : {
+        "enabled" : true,
+        "value" : 0.5
+      }
+    },
+    {
+      "hidden" : true,
+      "layers" : [
+        {
+          "glass" : true,
+          "hidden" : false,
+          "image-name" : "Cursor=Default.png",
+          "name" : "Cursor=Default",
+          "position" : {
+            "scale" : 0.7,
+            "translation-in-points" : [
+              -117.078125,
+              -256.09375
+            ]
+          }
+        },
+        {
+          "image-name" : "icon-512 1.png",
+          "name" : "KeyAutoClicker",
+          "position" : {
+            "scale" : 2.1,
+            "translation-in-points" : [
+              -25.407255452447927,
+              0.4552054974180635
+            ]
+          }
+        }
+      ],
+      "shadow" : {
+        "kind" : "neutral",
+        "opacity" : 0.5
+      },
+      "translucency" : {
+        "enabled" : true,
+        "value" : 0.5
+      }
+    }
+  ],
+  "supported-platforms" : {
+    "circles" : [
+      "watchOS"
+    ],
+    "squares" : "shared"
+  }
+}

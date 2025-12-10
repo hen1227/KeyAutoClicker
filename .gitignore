@@ -1,0 +1,36 @@
+# Xcode
+DerivedData/
+.build/
+*.xcworkspace
+!*.xcworkspace/contents.xcworkspacedata
+!*.xcworkspace/xcshareddata/
+xcuserdata/
+*.xcuserstate
+*.xccheckout
+*.xcscmblueprint
+*.xcodeproj/project.xcworkspace/
+*.xcodeproj/xcuserdata/
+
+# Swift Package Manager
+.packages/
+Package.resolved
+.swiftpm/
+.build/
+
+# Archives & dSYMs
+*.xcarchive
+*.dSYM
+*.dSYM.zip
+
+# Logs & temp
+*.log
+*.tmp
+*.swp
+*.DS_Store
+
+# App artifacts
+*.app
+*.ipa
+
+# Secrets (if you ever add them)
+*.env
