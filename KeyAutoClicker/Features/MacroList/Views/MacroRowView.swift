@@ -10,10 +10,10 @@ import SwiftUI
 struct MacroRowView: View {
     @StateObject private var viewModel: MacroRowViewModel
     private let macro: Macro
-        
+
     init(macro: Macro, parentViewModel: MacroListViewModel) {
         self.macro = macro
-        
+
         // Create the VM
         let vm = MacroRowViewModel(
             macro: macro,
@@ -23,25 +23,25 @@ struct MacroRowView: View {
             notificationService: parentViewModel.notificationService,
             soundService: parentViewModel.soundService
         )
-        
+
         // Assign it to the wrapper
         _viewModel = StateObject(wrappedValue: vm)
     }
-    
+
     var body: some View {
         HStack(spacing: 0) {
             // Left side - Icon and Info
             HStack(spacing: 16) {
                 // Status Icon
                 statusIcon
-                
+
                 // Main Info Section
                 VStack(alignment: .leading, spacing: 12) {
                     // Macro Name
                     Text(viewModel.macro.name)
                         .font(.headline)
                         .lineLimit(1)
-                    
+
                     // Action and Trigger Row
                     HStack(spacing: 32) {
                         // Action
@@ -50,23 +50,23 @@ struct MacroRowView: View {
                                 .font(.subheadline)
                                 .foregroundColor(.accentColor)
                                 .frame(width: 20)
-                            
+
                             Text(viewModel.actionDescription)
                                 .font(.subheadline)
                                 .fontWeight(.medium)
                                 .lineLimit(1)
                         }
                     }
-                    
+
                     // Quick Info Pills
                     quickInfoPills
                 }
-                
+
                 Spacer(minLength: 16)
             }
             .padding(.leading, 16)
             .padding(.vertical, 16)
-            
+
             // Right side - Control Buttons
             controlButtons
                 .padding(.trailing, 16)
@@ -112,9 +112,9 @@ struct MacroRowView: View {
             viewModel.macro = newValue
         }
     }
-    
+
     // MARK: - View Components
-    
+
     private var statusIcon: some View {
         ZStack {
             RoundedRectangle(cornerRadius: 8)
@@ -124,7 +124,7 @@ struct MacroRowView: View {
                         Color.accentColor.opacity(0.1)
                 )
                 .frame(width: 40, height: 40)
-            
+
             Image(systemName: viewModel.statusIcon)
                 .foregroundColor(
                     viewModel.isActive ? .green :
@@ -134,7 +134,7 @@ struct MacroRowView: View {
                 .font(.system(size: 18))
         }
     }
-    
+
     private var quickInfoPills: some View {
         HStack(spacing: 12) {
             // CPS/Delay
@@ -145,7 +145,7 @@ struct MacroRowView: View {
                     .font(.caption2)
             }
             .foregroundColor(.secondary)
-            
+
             // Repeat Count
             HStack(spacing: 4) {
                 Image(systemName: "repeat")
@@ -154,7 +154,7 @@ struct MacroRowView: View {
                     .font(.caption2)
             }
             .foregroundColor(.secondary)
-            
+
             // Sound indicator
             if viewModel.hasSounds {
                 Image(systemName: "speaker.wave.2.fill")
@@ -163,7 +163,7 @@ struct MacroRowView: View {
             }
         }
     }
-    
+
     private var controlButtons: some View {
         HStack(spacing: 8) {
             VStack(spacing: 12) {
@@ -179,7 +179,7 @@ struct MacroRowView: View {
                             .foregroundColor(.secondary)
                     }
                 }
-                
+
                 // Play/Stop button
                 Button(action: {
                     viewModel.toggleExecution()
@@ -207,11 +207,11 @@ struct MacroRowView: View {
                 .help(viewModel.isActive ? "Stop macro" : "Start macro")
                 .accessibilityIdentifier("RunStop Button")
             }
-            
+
             Divider()
                 .frame(height: 32)
                 .padding(.horizontal, 4)
-            
+
             VStack(spacing: 8) {
                 // Edit button
                 Button(action: {
@@ -225,7 +225,7 @@ struct MacroRowView: View {
                 .controlSize(.small)
                 .help("Edit macro")
                 .accessibilityIdentifier("Edit Button")
-                
+
                 // Delete button
                 Button(action: {
                     viewModel.promptDelete()
@@ -241,9 +241,9 @@ struct MacroRowView: View {
             }
         }
     }
-    
+
     // MARK: - Background and Overlay
-    
+
     @ViewBuilder
     private var backgroundView: some View {
         if viewModel.isActive {
@@ -263,7 +263,7 @@ struct MacroRowView: View {
             Color(NSColor.controlBackgroundColor)
         }
     }
-    
+
     private var borderOverlay: some View {
         RoundedRectangle(cornerRadius: 12)
             .stroke(
@@ -273,9 +273,9 @@ struct MacroRowView: View {
                 lineWidth: 1
             )
     }
-    
+
     // MARK: - Context Menu
-    
+
     @ViewBuilder
     private var contextMenuContent: some View {
         Button(action: {
@@ -286,7 +286,7 @@ struct MacroRowView: View {
             Label("Run Now", systemImage: "play.fill")
         }
         .disabled(!viewModel.canRun)
-        
+
         Button(action: {
             Task {
                 await viewModel.toggleEnabled()
@@ -297,7 +297,7 @@ struct MacroRowView: View {
                 systemImage: viewModel.macro.isEnabled ? "pause.fill" : "play.fill"
             )
         }
-        
+
         Button(action: {
             Task {
                 viewModel.edit()
@@ -305,9 +305,9 @@ struct MacroRowView: View {
         }) {
             Label("Edit", systemImage: "pencil")
         }
-        
+
         Divider()
-        
+
         Button(action: {
             Task {
                 await viewModel.duplicate()
@@ -315,7 +315,7 @@ struct MacroRowView: View {
         }) {
             Label("Duplicate", systemImage: "doc.on.doc")
         }
-        
+
         Button(action: {
             Task {
                 await viewModel.export()
@@ -323,9 +323,9 @@ struct MacroRowView: View {
         }) {
             Label("Export", systemImage: "square.and.arrow.up")
         }
-        
+
         Divider()
-        
+
         Button(role: .destructive, action: {
             viewModel.promptDelete()
         }) {

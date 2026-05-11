@@ -2,7 +2,7 @@ import SwiftUI
 
 struct StatusBarView: View {
     @StateObject var viewModel: StatusBarViewModel
-    
+
     var body: some View {
         VStack(spacing: 0) {
             // Header
@@ -15,11 +15,11 @@ struct StatusBarView: View {
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
             .background(Color(NSColor.controlBackgroundColor))
-            
+
             Divider()
-            
+
             // Primary Actions (Stop All)
-            HStack(spacing: 12) {                
+            HStack(spacing: 12) {
                 Button(action: {
                     viewModel.stopAllActivities()
                 }) {
@@ -30,9 +30,9 @@ struct StatusBarView: View {
             }
             .padding(12)
             .background(Color(NSColor.controlBackgroundColor))
-            
+
             Divider()
-            
+
             // Macros List
             if viewModel.macros.isEmpty {
                 Text("No macros configured")
@@ -48,15 +48,15 @@ struct StatusBarView: View {
                                 isActive: viewModel.isActive(macro),
                                 action: { viewModel.executeMacro(macro) }
                             )
-                            Divider() 
+                            Divider()
                         }
                     }
                 }
                 .frame(maxHeight: 250)
             }
-            
+
             Divider()
-            
+
             // Secondary Actions (Window/Quit)
             HStack {
                 Button("Open Main Window") {
@@ -64,9 +64,9 @@ struct StatusBarView: View {
                 }
                 .buttonStyle(.link)
                 .controlSize(.small)
-                
+
                 Spacer()
-                
+
                 Button("Quit") {
                     viewModel.quit()
                 }

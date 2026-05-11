@@ -6,15 +6,18 @@
 //
 
 import SwiftUI
+import AppKit
 
 struct MacroEditorView: View {
-    
+
     // MARK: - Properties
-    
+
     @StateObject var viewModel: MacroEditorViewModel
-    
+
     @Environment(\.presentationMode) var presentationMode
-    
+    @FocusState private var nameFieldFocused: Bool
+    @State private var eventMonitor: Any?
+
     init(
         macro: Macro,
         isNew: Bool,
@@ -29,63 +32,125 @@ struct MacroEditorView: View {
             onComplete: onComplete,
             soundService: soundService,
             notificationService: notificationService,
-            shortcutsUpdateHandler: shortcutsUpdateHandler
+            shortcutsUpdateHandler: shortcutsUpdateHandler,
+            edgeLimitsPreview: EdgeLimitsPreviewWindowController()
         )
         _viewModel = StateObject(wrappedValue: vm)
     }
-    
+
+    private var hasTiming: Bool {
+        let type = viewModel.macro.action.base.type
+        return type == .keyPress || type == .mouseClick
+    }
+
+    private var isMouseClick: Bool {
+        viewModel.macro.action.base.type == .mouseClick
+    }
+
+    private func resignFocus() {
+        nameFieldFocused = false
+        NSApp.keyWindow?.makeFirstResponder(nil)
+    }
+
+    private func setupEventMonitor() {
+        eventMonitor = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { event in
+            guard let window = event.window,
+                  let hitView = window.contentView?.hitTest(event.locationInWindow) else {
+                return event
+            }
+            if !(hitView is NSTextField) && !(hitView is NSTextView) {
+                window.makeFirstResponder(nil)
+            }
+            return event
+        }
+    }
+
     // MARK: - Body
-    
+
     var body: some View {
         VStack(spacing: 0) {
-            // Header
             headerView
-            
+
             Divider()
-            
-            // Scrollable content
+
             ScrollView {
-                VStack(spacing: 24) {
-                    basicInfoSection
-                    
-                    ActionEditorView(viewModel: viewModel)
-                    
-                    if viewModel.macro.action.base.type == .keyPress || viewModel.macro.action.base.type == .mouseClick {
-                        timingSection
+                VStack(spacing: 12) {
+                    identityHero
+
+                    VStack(spacing: 10) {
+                        if hasTiming {
+                            HeroTimingPanel(
+                                delayText: viewModel.delayInputBinding,
+                                cpsText: viewModel.cpsInputBinding,
+                                onCommit: { viewModel.finishTimingEdit() }
+                            )
+                        }
+
+                        ActionEditorView(viewModel: viewModel)
+
+                        if hasTiming {
+                            HStack(alignment: .top, spacing: 10) {
+                                randomDelaySection
+                                if isMouseClick {
+                                    randomMovementSection
+                                }
+                            }
+                        }
+
+                        HStack(alignment: .top, spacing: 10) {
+                            clickLimitSection
+                            notificationSection
+                        }
+
+                        edgeLimitsSection
+                        soundSection
                     }
-                    
-                    repeatSection
-                    soundSection
-                    notificationSection
+                    .opacity(viewModel.macro.isEnabled ? 1.0 : 0.45)
+                    .disabled(!viewModel.macro.isEnabled)
+                    .animation(.easeInOut(duration: 0.15), value: viewModel.macro.isEnabled)
                 }
-                .padding(24)
+                .padding(14)
                 .frame(maxWidth: .infinity)
             }
             .frame(minHeight: 400)
         }
-        .frame(minWidth: 600, idealWidth: 650, maxWidth: 800,
-               minHeight: 600, idealHeight: 750, maxHeight: .infinity)
+        .frame(minWidth: 720, idealWidth: 780, maxWidth: 900,
+               minHeight: 600, idealHeight: 780, maxHeight: .infinity)
         .background(Color(NSColor.windowBackgroundColor))
+        .onAppear {
+            setupEventMonitor()
+            if !viewModel.isNew {
+                DispatchQueue.main.async {
+                    NSApp.keyWindow?.makeFirstResponder(nil)
+                }
+            }
+        }
+        .onDisappear {
+            if let monitor = eventMonitor {
+                NSEvent.removeMonitor(monitor)
+                eventMonitor = nil
+            }
+        }
     }
-    
+
     // MARK: - Header
-    
+
     private var headerView: some View {
         HStack {
             Text("\(viewModel.isNew ? "New" : "Edit") \(viewModel.macro.action.base.name)")
                 .font(.title2)
                 .fontWeight(.semibold)
                 .accessibilityIdentifier("Editor Title")
-            
+
             Spacer()
-            
+
             Button("Cancel") {
                 presentationMode.wrappedValue.dismiss()
             }
             .buttonStyle(.bordered)
             .keyboardShortcut(.escape)
             .accessibilityIdentifier("Cancel")
-            
+
             Button("Done") {
                 Task {
                     await viewModel.save()
@@ -99,160 +164,245 @@ struct MacroEditorView: View {
         .padding()
         .background(Color(NSColor.windowBackgroundColor))
     }
-    
-    // MARK: - Sections
-    
-    private var basicInfoSection: some View {
-        MacroEditorSection("Basic Settings") {
-            VStack(spacing: 12) {
-                EditMacroRow("Name") {
-                    TextField("Macro Name", text: $viewModel.macro.name)
-                        .textFieldStyle(.roundedBorder)
-                        .accessibilityIdentifier("Macro Name Field")
-                }
-                
-                EditMacroRow("Shortcut") {
-                    HStack {
-                        KeyShortcutButton(
-                            shortcut: Binding<KeyShortcut>(
-                                get: { viewModel.macro.keyShortcut },
-                                set: { viewModel.updateKeyShortcut($0) }
-                            )
-                        )
-                        
-                        if (!viewModel.macro.keyShortcut.isNever) {
-                            Button(action: {
-                                viewModel.updateKeyShortcut(.never)
-                            }) {
-                                Image(systemName: "xmark.circle.fill")
-                                    .foregroundColor(.secondary)
-                            }
-                            .buttonStyle(.plain)
-                            .help("Clear shortcut")
-                        }
-                    }
-                }
-                
-                EditMacroRow("Enabled") {
-                    Toggle("", isOn: $viewModel.macro.isEnabled)
-                        .toggleStyle(.switch)
-                }
+
+    // MARK: - Identity Hero
+
+    private var identityHero: some View {
+        HStack(alignment: .center, spacing: 16) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("MACRO")
+                    .font(.system(.caption2, design: .rounded).weight(.bold))
+                    .tracking(1.5)
+                    .foregroundStyle(.secondary)
+                TextField("Untitled Macro", text: $viewModel.macro.name)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 20, weight: .semibold))
+                    .focused($nameFieldFocused)
+                    .onSubmit { resignFocus() }
+                    .accessibilityIdentifier("Macro Name Field")
+                Rectangle()
+                    .fill(nameFieldFocused ? Color.accentColor : Color.gray.opacity(0.35))
+                    .frame(height: nameFieldFocused ? 1.5 : 1)
+                    .animation(.easeInOut(duration: 0.15), value: nameFieldFocused)
             }
-        }
-    }
-    
-    private var timingSection: some View {
-        MacroEditorSection("Timing") {
-            VStack(alignment: .leading, spacing: 16) {
-                HStack(spacing: 40) {
-                    // Delay
-                    HStack(alignment: .bottom, spacing: 8) {
-                        Text("Delay")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                        
-                        UnitTextField(
-                            text: viewModel.delayInputBinding,
-                            unit: "ms",
-                            width: 80,
-                            onCommit: { viewModel.finishTimingEdit() }
-                        )
-                        .accessibilityIdentifier("Delay Field")
-                    }
-                    
-                    // CPS
-                    HStack(alignment: .bottom, spacing: 8) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("CPS")
-                                .font(.subheadline)
-                            Text("(max: 30)")
-                                .font(.caption2)
-                        }
-                        .foregroundStyle(.secondary)
-                        
-                        UnitTextField(
-                            text: viewModel.cpsInputBinding,
-                            width: 80,
-                            onCommit: { viewModel.finishTimingEdit() }
-                        )
-                    }
-                }
-                
-                Divider()
-                
-                // Random Delay
-                VStack(alignment: .leading, spacing: 12) {
-                    EditMacroRow("Random Delay") {
-                        Toggle("", isOn: $viewModel.macro.randomDelay)
-                            .toggleStyle(.switch)
-                    }
-                    
-                    if viewModel.macro.randomDelay {
-                        VStack(alignment: .leading, spacing: 8) {
-                            HStack {
-                                Text("\(viewModel.macro.randomDelayRange.lowerBound, specifier: "%.2f")x")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                                Spacer()
-                                Text("\(viewModel.macro.randomDelayRange.upperBound, specifier: "%.2f")x")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
-                            
-                            RangeSlider(range: $viewModel.macro.randomDelayRange, bounds: 0.5...2.0)
-                                .frame(height: 30)
-                        }
-                    }
-                }
-            }
-        }
-    }
-    
-    private var repeatSection: some View {
-        MacroEditorSection("Repeat") {
-            VStack(spacing: 12) {
-                EditMacroRow("Count") {
-                    if viewModel.macro.repeatCount != -1 {
-                        Stepper(value: $viewModel.macro.repeatCount, in: 1...999) {
-                            UnitTextField(
-                                text: Binding(
-                                    get: { "\(viewModel.macro.repeatCount)" },
-                                    set: { if let val = Int($0) { viewModel.macro.repeatCount = val } }
-                                ),
-                                unit: "times",
-                                width: 80
-                            )
-                        }
-                    } else {
-                        Text("Indefinite")
-                            .foregroundColor(.secondary)
-                            .italic()
-                    }
-                }
-                
-                EditMacroRow("Indefinite") {
-                    Toggle("", isOn: viewModel.indefiniteRepeatBinding)
-                        .toggleStyle(.switch)
-                }
-                
-                // Info text
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            Divider().frame(height: 56)
+
+            VStack(alignment: .leading, spacing: 4) {
+                Text("TRIGGER")
+                    .font(.system(.caption2, design: .rounded).weight(.bold))
+                    .tracking(1.5)
+                    .foregroundStyle(.secondary)
                 HStack(spacing: 6) {
-                    Image(systemName: viewModel.macro.repeatCount == -1 ? "infinity" : "info.circle")
-                    Text(viewModel.macro.repeatCount == -1
-                         ? "Will run indefinitely until manually stopped"
-                         : "Will run \(viewModel.macro.repeatCount) time\(viewModel.macro.repeatCount == 1 ? "" : "s")")
+                    KeyShortcutButton(
+                        shortcut: Binding<KeyShortcut>(
+                            get: { viewModel.macro.keyShortcut },
+                            set: { viewModel.updateKeyShortcut($0) }
+                        ),
+                        prominent: true
+                    )
+                    if !viewModel.macro.keyShortcut.isNever {
+                        Button(action: {
+                            viewModel.updateKeyShortcut(.never)
+                        }) {
+                            Image(systemName: "xmark.circle.fill")
+                                .font(.title3)
+                                .foregroundColor(.secondary)
+                        }
+                        .buttonStyle(.plain)
+                        .help("Clear shortcut")
+                    }
                 }
-                .font(.caption)
-                .foregroundColor(.secondary)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.top, 4)
+            }
+
+            Divider().frame(height: 56)
+
+            VStack(spacing: 6) {
+                Text(viewModel.macro.isEnabled ? "ENABLED" : "DISABLED")
+                    .font(.system(.caption2, design: .rounded).weight(.bold))
+                    .tracking(1.5)
+                    .foregroundStyle(viewModel.macro.isEnabled ? Color.accentColor : .secondary)
+                Toggle("", isOn: $viewModel.macro.isEnabled)
+                    .toggleStyle(.switch)
+                    .controlSize(.large)
+                    .labelsHidden()
+            }
+        }
+        .padding(14)
+        .background(
+            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                .fill(Color(NSColor.controlBackgroundColor).opacity(0.5))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                .stroke(viewModel.macro.isEnabled
+                        ? Color.accentColor.opacity(0.4)
+                        : Color.gray.opacity(0.18),
+                        lineWidth: 1)
+        )
+        .animation(.easeInOut(duration: 0.15), value: viewModel.macro.isEnabled)
+    }
+
+    // MARK: - Sections
+
+    private var randomDelaySection: some View {
+        MacroEditorSection("Random Delay", enabled: $viewModel.macro.randomDelay) {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    Text("\(viewModel.macro.randomDelayRange.lowerBound, specifier: "%.2f")×")
+                        .font(.system(.caption, design: .monospaced))
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    Text("\(viewModel.macro.randomDelayRange.upperBound, specifier: "%.2f")×")
+                        .font(.system(.caption, design: .monospaced))
+                        .foregroundStyle(.secondary)
+                }
+
+                RangeSlider(range: $viewModel.macro.randomDelayRange, bounds: 0.5...2.0)
+                    .frame(height: 28)
+
+                Text("Multiplies each delay by a value within this range.")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
     }
-    
+
+    private var randomMovementSection: some View {
+        let action = viewModel.mouseClickAction
+        let moveRangeBinding = Binding<Double>(
+            get: { action?.moveRange.upperBound ?? 1 },
+            set: { viewModel.updateMouseMoveRange($0) }
+        )
+        let flipYBinding = Binding<Bool>(
+            get: { action?.flipY ?? false },
+            set: { viewModel.updateMouseFlipY($0) }
+        )
+        let randomMoveBinding = Binding<Bool>(
+            get: { action?.moveMouse ?? false },
+            set: { viewModel.updateMouseRandomMovement($0) }
+        )
+
+        return MacroEditorSection("Random Move", enabled: randomMoveBinding) {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    Text("Range")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    Text("±\(Int(action?.moveRange.upperBound ?? 0)) px")
+                        .font(.system(.caption, design: .monospaced))
+                        .foregroundStyle(.secondary)
+                }
+
+                Slider(value: moveRangeBinding, in: 1...20, step: 1)
+                    .frame(height: 28)
+
+                Toggle("Flip Y-Axis", isOn: flipYBinding)
+                    .toggleStyle(.switch)
+                    .controlSize(.small)
+            }
+        }
+    }
+
+    /// Renamed from "Repeat" — when the corner toggle is OFF the section title
+    /// reads as "no limit" and the macro runs indefinitely. When ON, the count
+    /// is the cap. This makes the disabled state intuitive without relying on
+    /// secondary text.
+    private var clickLimitSection: some View {
+        MacroEditorSection("Limit Repeats", enabled: invertedIndefiniteBinding) {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 8) {
+                    Text("Stop after")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+
+                    Stepper(
+                        value: countStepperBinding,
+                        in: 1...999
+                    ) {
+                        UnitTextField(
+                            text: Binding(
+                                get: {
+                                    let value = viewModel.macro.repeatCount
+                                    return value == -1 ? "1" : "\(value)"
+                                },
+                                set: { newValue in
+                                    if let val = Int(newValue), val >= 1 {
+                                        viewModel.macro.repeatCount = val
+                                    }
+                                }
+                            ),
+                            unit: "repeats",
+                            width: 60
+                        )
+                    }
+                }
+
+                Text(viewModel.macro.repeatCount == -1
+                     ? "No limit — runs until stopped manually."
+                     : "Stops automatically after \(viewModel.macro.repeatCount) repeat\(viewModel.macro.repeatCount == 1 ? "" : "s").")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private var invertedIndefiniteBinding: Binding<Bool> {
+        Binding(
+            get: { !viewModel.indefiniteRepeatBinding.wrappedValue },
+            set: { viewModel.indefiniteRepeatBinding.wrappedValue = !$0 }
+        )
+    }
+
+    private var countStepperBinding: Binding<Int> {
+        Binding(
+            get: {
+                let v = viewModel.macro.repeatCount
+                return v == -1 ? 1 : v
+            },
+            set: { viewModel.macro.repeatCount = $0 }
+        )
+    }
+
+    private var edgeLimitsSection: some View {
+        MacroEditorSection("Edge Limits", enabled: viewModel.edgeLimitsEnabledBinding) {
+            HStack(alignment: .center, spacing: 16) {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 6) {
+                        Text("Threshold")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        UnitTextField(
+                            text: Binding(
+                                get: { String(format: "%.0f", viewModel.macro.edgeLimits.threshold) },
+                                set: { if let value = Double($0) { viewModel.updateEdgeThreshold(value) } }
+                            ),
+                            unit: "px",
+                            width: 60
+                        )
+                        .accessibilityIdentifier("Edge Threshold Field")
+                    }
+
+                    Text("Stops the macro when the cursor enters any selected zone within \(Int(viewModel.macro.edgeLimits.threshold)) px of the screen edge.")
+                        .font(.caption2)
+                        .foregroundColor(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity, alignment: .topLeading)
+
+                EdgeLimitsGrid(limits: $viewModel.macro.edgeLimits)
+            }
+        }
+    }
+
     private var notificationSection: some View {
         MacroEditorSection("Notifications") {
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 8) {
                 Picker("", selection: $viewModel.macro.notificationPersistence) {
                     ForEach(NotificationPersistence.allCases) { type in
                         Text(type.displayName).tag(type)
@@ -260,67 +410,107 @@ struct MacroEditorView: View {
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
-                
-                HStack(spacing: 6) {
-                    Image(systemName: "info.circle")
-                    Text(viewModel.notificationDescription)
-                }
-                .font(.caption)
-                .foregroundColor(.secondary)
+
+                Text(viewModel.notificationDescription)
+                    .font(.caption2)
+                    .foregroundColor(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
     }
-    
+
     private var soundSection: some View {
         MacroEditorSection("Sound") {
-            VStack(spacing: 16) {
-                // On Start Sound
-                soundRow(
-                    label: "On Start",
-                    icon: "play.circle",
-                    selection: $viewModel.macro.soundOnStart,
-                    testAction: { await viewModel.playStartSound() }
-                )
-                
-                // On Click Sound
-                soundRow(
-                    label: "On Click",
-                    icon: "cursorarrow.click",
-                    selection: $viewModel.macro.soundOnClick,
-                    testAction: { await viewModel.playClickSound() }
-                )
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(alignment: .top, spacing: 16) {
+                    soundColumn(
+                        label: "On Start",
+                        icon: "play.fill",
+                        selection: $viewModel.macro.soundOnStart,
+                        testAction: { await viewModel.playStartSound() }
+                    )
+
+                    soundColumn(
+                        label: "On Click",
+                        icon: "cursorarrow.click",
+                        selection: $viewModel.macro.soundOnClick,
+                        testAction: { await viewModel.playClickSound() }
+                    )
+                }
+
+                if viewModel.macro.soundOnClick != "No Sound" {
+                    throttleNotice
+                }
             }
         }
     }
-    
-    private func soundRow(
+
+    private func soundColumn(
         label: String,
         icon: String,
         selection: Binding<String>,
         testAction: @escaping () async -> Void
     ) -> some View {
-        EditMacroRow(label) {
-            HStack {
-                Picker("", selection: selection) {
-                    ForEach(viewModel.availableSounds, id: \.self) { sound in
-                        Text(sound).tag(sound)
-                    }
-                }
-                .labelsHidden()
-                .frame(maxWidth: 160)
-                .onChange(of: selection.wrappedValue) { _, newValue in
-                    Task { await viewModel.onSoundChanged(newValue) }
-                }
-
-                Spacer()
-                
-                Button("Test") {
-                    Task { await testAction() }
-                }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
-                .disabled(selection.wrappedValue == "No Sound")
+        let isActive = selection.wrappedValue != "No Sound"
+        return HStack(spacing: 8) {
+            ZStack {
+                Circle()
+                    .fill(isActive
+                        ? Color.accentColor.opacity(0.14)
+                        : Color.gray.opacity(0.12))
+                    .frame(width: 26, height: 26)
+                Image(systemName: icon)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(isActive ? Color.accentColor : Color.secondary)
             }
+
+            Text(label)
+                .font(.callout)
+
+            Picker("", selection: selection) {
+                ForEach(viewModel.availableSounds, id: \.self) { sound in
+                    Text(sound).tag(sound)
+                }
+            }
+            .labelsHidden()
+            .frame(maxWidth: .infinity)
+            .onChange(of: selection.wrappedValue) { _, newValue in
+                Task { await viewModel.onSoundChanged(newValue) }
+            }
+
+            Button {
+                Task { await testAction() }
+            } label: {
+                Image(systemName: isActive ? "speaker.wave.2.fill" : "speaker.slash")
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundStyle(isActive ? Color.accentColor : Color.secondary)
+                    .frame(width: 24, height: 24)
+            }
+            .buttonStyle(.borderless)
+            .disabled(!isActive)
+            .help("Preview sound")
         }
+        .frame(maxWidth: .infinity)
+        .animation(.easeInOut(duration: 0.15), value: isActive)
+    }
+
+    private var throttleNotice: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Image(systemName: "info.circle.fill")
+                .font(.caption)
+                .foregroundStyle(Color.accentColor.opacity(0.75))
+            Text("Click sounds throttle to ~13/sec at higher CPS so they stay audible.")
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 6)
+        .background(
+            RoundedRectangle(cornerRadius: 4, style: .continuous)
+                .fill(Color.accentColor.opacity(0.07))
+        )
     }
 }

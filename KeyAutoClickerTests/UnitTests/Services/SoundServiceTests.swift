@@ -18,31 +18,42 @@ class SoundServiceTests: XCTestCase {
     var sut: SoundService!
     var mockSettingsService: MockSettingsService!
     var mockSoundFactory: MockSoundFactory! // <-- Added
-    
+    var mockClock: MockMonotonicClock!
+
     // MARK: - Setup & Teardown
-    
+
     override func setUp() {
         super.setUp()
         // Initialize mocks
         mockSettingsService = MockSettingsService()
         mockSoundFactory = MockSoundFactory()
+        mockClock = MockMonotonicClock()
     }
-    
+
     override func tearDown() {
         // Nil out everything
         sut?.stopAllSounds()
         sut = nil
         mockSettingsService = nil
         mockSoundFactory = nil
+        mockClock = nil
         super.tearDown()
     }
-    
+
     // 3. Helper to create a fresh SUT
     private func createSUT() -> SoundService {
         return SoundService(
             settingsService: mockSettingsService,
-            soundFactory: mockSoundFactory
+            soundFactory: mockSoundFactory,
+            clock: mockClock
         )
+    }
+
+    /// Advance the mock clock past the throttle window so the next `playSound`
+    /// call is allowed through. Use between consecutive plays in tests that
+    /// aren't specifically exercising throttle behavior.
+    private func advancePastThrottle() {
+        mockClock.advance(byNanos: SoundService.throttleIntervalNanos + 1)
     }
     
     // MARK: - Initialization Tests
@@ -160,17 +171,18 @@ class SoundServiceTests: XCTestCase {
     func testPlaySoundInterruptsCurrentSound() async {
         // Given
         sut = createSUT()
-        
+
         mockSettingsService.settings.soundVolume = 1.0
-        
+
         let longPlayer = MockSoundPlayer()
         let popPlayer = MockSoundPlayer()
         mockSoundFactory.players = ["Submarine": longPlayer, "Pop": popPlayer]
-        
-        // When
+
+        // When — advance past throttle between calls so the second play isn't dropped
         await sut.playSound(named: "Submarine")
+        advancePastThrottle()
         await sut.playSound(named: "Pop")
-        
+
         // Then
         XCTAssertEqual(longPlayer.playCallCount, 1)
         XCTAssertEqual(longPlayer.stopCallCount, 1) // <-- The first sound was stopped
@@ -302,7 +314,7 @@ class SoundServiceTests: XCTestCase {
             // When
             mockSettingsService.settings.soundVolume = Double(volume)
             await sut.playSound(named: "Pop")
-            
+
             // Then
             if volume == 0.0 {
                 // Should not have played
@@ -312,14 +324,73 @@ class SoundServiceTests: XCTestCase {
                 XCTAssertEqual(popPlayer.volume, volume, "Volume mismatch for \(volume)")
                 XCTAssertEqual(popPlayer.playCallCount, 1, "Sound did not play for volume \(volume)")
             }
-            
-            // Reset for next loop
+
+            // Reset for next loop, advance past throttle window
             popPlayer.playCallCount = 0
+            advancePastThrottle()
         }
     }
     
+    // MARK: - Throttle Tests
+
+    func testPlaySound_WithinThrottleWindow_IsSkipped() async {
+        // Given
+        sut = createSUT()
+        mockSettingsService.settings.soundVolume = 1.0
+        let player = MockSoundPlayer()
+        mockSoundFactory.players["Pop"] = player
+
+        // When — first call plays; second call lands inside the throttle window
+        await sut.playSound(named: "Pop")
+        mockClock.advance(byNanos: SoundService.throttleIntervalNanos / 2)
+        await sut.playSound(named: "Pop")
+
+        // Then — only the first play registered, and the in-flight sound was
+        // NOT stopped (throttled call short-circuits before the stop step).
+        XCTAssertEqual(player.playCallCount, 1)
+        XCTAssertEqual(player.stopCallCount, 0)
+    }
+
+    func testPlaySound_PastThrottleWindow_PlaysAgain() async {
+        // Given
+        sut = createSUT()
+        mockSettingsService.settings.soundVolume = 1.0
+        let player = MockSoundPlayer()
+        mockSoundFactory.players["Pop"] = player
+
+        // When — second call lands just past the throttle window
+        await sut.playSound(named: "Pop")
+        mockClock.advance(byNanos: SoundService.throttleIntervalNanos + 1)
+        await sut.playSound(named: "Pop")
+
+        // Then — both plays registered
+        XCTAssertEqual(player.playCallCount, 2)
+    }
+
+    func testPlaySound_RapidFire_ProducesAtMostThrottledRate() async {
+        // Simulate a 30 CPS macro: a play request every 33.33ms for one second.
+        // Expected behavior: roughly half the calls play, the rest are dropped.
+        sut = createSUT()
+        mockSettingsService.settings.soundVolume = 1.0
+        let player = MockSoundPlayer()
+        mockSoundFactory.players["Pop"] = player
+
+        let intervalNanos: UInt64 = 33_333_333 // 30 Hz
+        for _ in 0..<30 {
+            await sut.playSound(named: "Pop")
+            mockClock.advance(byNanos: intervalNanos)
+        }
+
+        // 30 calls in 1s @ 30Hz, throttled to ≥75ms apart → every 3rd call plays
+        // (33.33ms × 3 = 99.99ms ≥ 75ms). Expect ~10 plays.
+        XCTAssertLessThanOrEqual(player.playCallCount, 11,
+            "Throttle should cap audio at ≈13.3 Hz; got \(player.playCallCount) plays from 30 calls.")
+        XCTAssertGreaterThanOrEqual(player.playCallCount, 9,
+            "Throttle should not over-suppress; got only \(player.playCallCount) plays from 30 calls.")
+    }
+
     // MARK: - Helper Methods
-    
+
     private func createTestMacro(
         soundOnStart: String = "Start",
         soundOnClick: String = "Click"

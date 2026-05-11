@@ -28,25 +28,32 @@ final class MockSoundService: SoundServiceProtocol {
     var preloadSoundCallCount = 0
     
     var soundNamesPlayed: [String] = []
-    
+
     /// Stores the last sound played, with its volume
     var lastSoundPlayed: (name: String, volume: Float?)?
-    
+
     /// Stores all preloaded sounds
     var preloadedSounds = Set<String>()
 
+    /// Optional hook invoked on every `playSound` call. Tests use this to
+    /// simulate work happening during an iteration (e.g. advancing a mock
+    /// monotonic clock) so the executor's target-time scheduler sees overhead.
+    var onPlaySound: ((String) -> Void)?
+
     // MARK: - Protocol Methods
-    
+
     func playSound(named soundName: String) async {
         playSoundCallCount += 1
         lastSoundPlayed = (soundName, nil)
         soundNamesPlayed.append(soundName)
+        onPlaySound?(soundName)
     }
-    
+
     func playSound(named soundName: String, volume: Float?) async {
         playSoundWithVolumeCallCount += 1
         lastSoundPlayed = (soundName, volume)
         soundNamesPlayed.append(soundName)
+        onPlaySound?(soundName)
     }
     
     func stopAllSounds() {
@@ -70,5 +77,6 @@ final class MockSoundService: SoundServiceProtocol {
         lastSoundPlayed = nil
         preloadedSounds.removeAll()
         soundNamesPlayed.removeAll()
+        onPlaySound = nil
     }
 }

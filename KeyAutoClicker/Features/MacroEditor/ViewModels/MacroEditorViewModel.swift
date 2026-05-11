@@ -25,9 +25,10 @@ final class MacroEditorViewModel: ObservableObject {
     let onComplete: ((Macro) async -> Void)?
     
     // MARK: - Services
-    
+
     private let soundService: SoundServiceProtocol
     private let notificationService: NotificationServiceProtocol
+    private let edgeLimitsPreview: EdgeLimitsPreviewing
     private var shortcutsUpdateHandler: ((KeyShortcut) -> Void)?
     
     // MARK: - Computed Properties for Service Data
@@ -49,7 +50,8 @@ final class MacroEditorViewModel: ObservableObject {
         onComplete: ((Macro) async -> Void)? = nil,
         soundService: SoundServiceProtocol,
         notificationService: NotificationServiceProtocol,
-        shortcutsUpdateHandler: ((KeyShortcut) -> Void)? = nil
+        shortcutsUpdateHandler: ((KeyShortcut) -> Void)? = nil,
+        edgeLimitsPreview: EdgeLimitsPreviewing? = nil
     ) {
         self.macro = macro
         self.isNew = isNew
@@ -57,9 +59,14 @@ final class MacroEditorViewModel: ObservableObject {
         self.soundService = soundService
         self.notificationService = notificationService
         self.shortcutsUpdateHandler = shortcutsUpdateHandler
-        
+        // The default-arg value is evaluated in the caller's isolation context;
+        // since `NoOpEdgeLimitsPreview` is `@MainActor`, instantiate it here in
+        // the @MainActor-isolated init body instead.
+        self.edgeLimitsPreview = edgeLimitsPreview ?? NoOpEdgeLimitsPreview()
+
         setupInitialValues()
         setupBindings()
+        setupEdgeLimitsPreview()
     }
     
     // MARK: - Setup Methods
@@ -75,6 +82,20 @@ final class MacroEditorViewModel: ObservableObject {
             .debounce(for: .seconds(3), scheduler: RunLoop.main)
             .sink { [weak self] _ in
                 self?.finishTimingEdit()
+            }
+            .store(in: &cancellables)
+    }
+
+    private func setupEdgeLimitsPreview() {
+        // Show the on-screen edge-zone overlay whenever the user changes any
+        // edge-limit setting. dropFirst skips the initial publish so opening
+        // the editor doesn't flash a preview unprompted.
+        $macro
+            .map(\.edgeLimits)
+            .removeDuplicates()
+            .dropFirst()
+            .sink { [weak self] limits in
+                self?.edgeLimitsPreview.show(limits: limits)
             }
             .store(in: &cancellables)
     }
@@ -185,6 +206,28 @@ final class MacroEditorViewModel: ObservableObject {
         guard var action = keyPressAction else { return }
         action.simulatedKey = shortcut
         macro.action = AnyMacroAction(action)
+    }
+
+    // MARK: - Edge Limit Methods
+
+    var edgeLimitsEnabledBinding: Binding<Bool> {
+        Binding(
+            get: { self.macro.edgeLimits.isEnabled },
+            set: { self.macro.edgeLimits.isEnabled = $0 }
+        )
+    }
+
+    func updateEdgeThreshold(_ value: Double) {
+        let clamped = max(EdgeLimitBounds.minThreshold, min(value, EdgeLimitBounds.maxThreshold))
+        macro.edgeLimits.threshold = clamped
+    }
+
+    func toggleEdgeZone(_ zone: EdgeZone, enabled: Bool) {
+        macro.edgeLimits.setZone(zone, enabled: enabled)
+    }
+
+    func isEdgeZoneEnabled(_ zone: EdgeZone) -> Bool {
+        macro.edgeLimits.isZoneEnabled(zone)
     }
     
 

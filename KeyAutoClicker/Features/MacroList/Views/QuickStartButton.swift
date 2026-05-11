@@ -13,36 +13,76 @@ struct QuickStartButton: View {
     let description: String
     let color: Color
     let action: () -> Void
-    
+
+    @State private var isHovered = false
+
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 12) {
-                Image(systemName: icon)
-                    .font(.title2)
-                    .foregroundColor(color)
-                    .frame(width: 30)
-                
-                VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 12) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .fill(
+                            LinearGradient(
+                                colors: [color.opacity(0.95), color.opacity(0.65)],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
+                        .frame(width: 44, height: 44)
+                        .shadow(color: color.opacity(0.35), radius: 6, x: 0, y: 3)
+
+                    Image(systemName: icon)
+                        .font(.system(size: 20, weight: .semibold))
+                        .foregroundColor(.white)
+                }
+
+                VStack(alignment: .leading, spacing: 4) {
                     Text(title)
-                        .font(.subheadline)
-                        .fontWeight(.medium)
+                        .font(.headline)
+                        .foregroundColor(.primary)
+
                     Text(description)
                         .font(.caption)
                         .foregroundColor(.secondary)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-                
-                Spacer()
-                
-                Image(systemName: "chevron.right")
-                    .font(.caption)
-                    .foregroundColor(.secondary)
+
+                Spacer(minLength: 0)
+
+                HStack(spacing: 4) {
+                    Text("Get started")
+                        .font(.caption.weight(.semibold))
+                    Image(systemName: "arrow.right")
+                        .font(.caption.weight(.semibold))
+                        .offset(x: isHovered ? 3 : 0)
+                }
+                .foregroundColor(color)
             }
-            .padding()
-            .frame(maxWidth: .infinity)
-            .background(Color(NSColor.controlBackgroundColor))
-            .cornerRadius(8)
+            .padding(16)
+            .frame(maxWidth: .infinity, minHeight: 160, alignment: .topLeading)
+            .background(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .fill(Color(NSColor.controlBackgroundColor))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .strokeBorder(
+                        isHovered ? color.opacity(0.55) : Color.primary.opacity(0.08),
+                        lineWidth: 1
+                    )
+            )
+            .shadow(
+                color: isHovered ? color.opacity(0.22) : Color.black.opacity(0.05),
+                radius: isHovered ? 10 : 4,
+                x: 0,
+                y: isHovered ? 5 : 2
+            )
+            .scaleEffect(isHovered ? 1.02 : 1.0)
+            .animation(.easeOut(duration: 0.15), value: isHovered)
         }
         .buttonStyle(.plain)
+        .onHover { isHovered = $0 }
         .accessibilityIdentifier(title)
     }
 }

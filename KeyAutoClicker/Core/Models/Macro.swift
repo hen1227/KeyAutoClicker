@@ -48,7 +48,11 @@ struct Macro: Identifiable, Codable, Equatable {
     
     // Notifications
     var notificationPersistence: NotificationPersistence = .whileRunning
-    
+
+    // Edge limits — failsafe that stops the macro when the cursor enters
+    // a configured screen-edge or corner zone.
+    var edgeLimits: EdgeLimits = .default
+
     // MARK: - Computed Properties
     
     var actionDescription: String {
@@ -74,7 +78,8 @@ struct Macro: Identifiable, Codable, Equatable {
         repeatCount: Int = 20,
         notificationPersistence: NotificationPersistence = .whileRunning,
         soundOnClick: String = "No Sound",
-        soundOnStart: String = "No Sound"
+        soundOnStart: String = "No Sound",
+        edgeLimits: EdgeLimits = .default
     ) {
         self.id = id
         self.name = name
@@ -89,6 +94,7 @@ struct Macro: Identifiable, Codable, Equatable {
         self.soundOnClick = soundOnClick
         self.soundOnStart = soundOnStart
         self.notificationPersistence = notificationPersistence
+        self.edgeLimits = edgeLimits
     }
     
     init(action: AnyMacroAction) {
@@ -145,6 +151,7 @@ struct Macro: Identifiable, Codable, Equatable {
         case soundOnClick
         case soundOnStart
         case notificationPersistence
+        case edgeLimits
     }
     
     init(from decoder: Decoder) throws {
@@ -163,6 +170,7 @@ struct Macro: Identifiable, Codable, Equatable {
         soundOnClick = try container.decodeIfPresent(String.self, forKey: .soundOnClick) ?? "No Sound"
         soundOnStart = try container.decodeIfPresent(String.self, forKey: .soundOnStart) ?? "No Sound"
         notificationPersistence = try container.decodeIfPresent(NotificationPersistence.self, forKey: .notificationPersistence) ?? .whileRunning
+        edgeLimits = try container.decodeIfPresent(EdgeLimits.self, forKey: .edgeLimits) ?? .default
     }
     
     func encode(to encoder: Encoder) throws {
@@ -181,6 +189,7 @@ struct Macro: Identifiable, Codable, Equatable {
         try container.encode(soundOnClick, forKey: .soundOnClick)
         try container.encode(soundOnStart, forKey: .soundOnStart)
         try container.encode(notificationPersistence, forKey: .notificationPersistence)
+        try container.encode(edgeLimits, forKey: .edgeLimits)
     }
 }
 

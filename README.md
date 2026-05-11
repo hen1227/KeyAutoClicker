@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <img alt="Platform" src="https://img.shields.io/badge/platform-macOS%2013%2B-blue" />
+  <img alt="Platform" src="https://img.shields.io/badge/platform-macOS%2014%2B-blue" />
   <img alt="Swift" src="https://img.shields.io/badge/Swift-5.9-orange" />
   <img alt="Dependencies" src="https://img.shields.io/badge/dependencies-none-brightgreen" />
   <img alt="License" src="https://img.shields.io/badge/license-CC%20BY--NC%204.0-green" />

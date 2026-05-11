@@ -22,8 +22,9 @@ final class MacroExecutorService: ObservableObject, MacroExecutorServiceProtocol
     }
     
     // MARK: - Private Properties
-    
+
     private var executionTasks: [UUID: Task<Void, Never>] = [:]
+    private var edgeLimitTriggeredZones: [UUID: EdgeZone] = [:]
     
     // MARK: - Dependencies
     
@@ -37,9 +38,10 @@ final class MacroExecutorService: ObservableObject, MacroExecutorServiceProtocol
     private let screenInfo: ScreenInfo
     private let mouseInfo: MouseInfoProvider
     private let randomNumberProvider: RandomNumberProvider
-    
+    private let clock: MonotonicClock
+
     // MARK: - Initialization
-    
+
     init(
         notificationService: NotificationServiceProtocol,
         soundService: SoundServiceProtocol,
@@ -50,7 +52,8 @@ final class MacroExecutorService: ObservableObject, MacroExecutorServiceProtocol
         delayer: AsyncDelayer = SystemAsyncDelayer(),
         screenInfo: ScreenInfo = SystemScreenInfo(),
         mouseInfo: MouseInfoProvider = SystemMouseInfoProvider(),
-        randomNumberProvider: RandomNumberProvider = SystemRandomNumberProvider()
+        randomNumberProvider: RandomNumberProvider = SystemRandomNumberProvider(),
+        clock: MonotonicClock = SystemMonotonicClock()
     ) {
         self.notificationService = notificationService
         self.soundService = soundService
@@ -62,6 +65,7 @@ final class MacroExecutorService: ObservableObject, MacroExecutorServiceProtocol
         self.screenInfo = screenInfo
         self.mouseInfo = mouseInfo
         self.randomNumberProvider = randomNumberProvider
+        self.clock = clock
     }
     
     // MARK: - Public Interface
@@ -120,10 +124,11 @@ final class MacroExecutorService: ObservableObject, MacroExecutorServiceProtocol
         // Cancel the task
         executionTasks[macro.id]?.cancel()
         executionTasks[macro.id] = nil
-        
+        edgeLimitTriggeredZones[macro.id] = nil
+
         // Update state
         activeExecutions[macro.id] = false
-        
+
         // Handle notifications
         Task {
             await notificationService.dismissPopup(id: macro.id)
@@ -140,7 +145,8 @@ final class MacroExecutorService: ObservableObject, MacroExecutorServiceProtocol
             task.cancel()
         }
         executionTasks.removeAll()
-        
+        edgeLimitTriggeredZones.removeAll()
+
         // Clear active state
         activeExecutions.removeAll()
         
@@ -170,33 +176,82 @@ final class MacroExecutorService: ObservableObject, MacroExecutorServiceProtocol
     private func cleanupMacroExecution(_ macro: Macro) {
         activeExecutions[macro.id] = false
         executionTasks[macro.id] = nil
-        
+        let triggeredZone = edgeLimitTriggeredZones.removeValue(forKey: macro.id)
+
         Task {
             await notificationService.dismissPopup(id: macro.id)
-            showStopNotification(for: macro)
+            if let zone = triggeredZone {
+                showEdgeLimitNotification(for: macro, zone: zone)
+            } else {
+                showStopNotification(for: macro)
+            }
         }
     }
     
     private func performExecutionLoop(for macro: Macro) async {
         var iterationCount = 0
         let maxIterations = macro.repeatCount
-        
+
+        // Target-time scheduling: `nextFireTime` is the monotonic-clock value at
+        // which the *next* iteration should start. After running an iteration we
+        // sleep until that target, absorbing per-iteration overhead (sound,
+        // CGEvent posting, actor hops) so configured CPS matches real CPS.
+        var nextFireTime = clock.now()
+
         while isActive(macro) && !Task.isCancelled {
             // Check iteration limit
             if shouldStopIteration(currentCount: iterationCount, maxCount: maxIterations) {
                 break
             }
-            
+
+            // Edge-limit failsafe: stop before the next click if the cursor is
+            // within threshold of an enabled zone.
+            if let zone = checkEdgeLimitViolation(for: macro) {
+                edgeLimitTriggeredZones[macro.id] = zone
+                break
+            }
+
             // Execute one iteration
             await executeIteration(macro: macro)
-            
+
             iterationCount += 1
-            
-            // Wait before next iteration if needed
+
+            // Wait until the next scheduled fire time, if there's a next iteration.
             if shouldContinueIterating(currentCount: iterationCount, maxCount: maxIterations) {
-                await applyIterationDelay(macro: macro)
+                let periodMs = calculateDelay(
+                    baseDelay: macro.delay,
+                    randomize: macro.randomDelay,
+                    range: macro.randomDelayRange
+                )
+                let periodNanos = UInt64(periodMs * 1_000_000)
+                nextFireTime &+= periodNanos
+
+                let nowNanos = clock.now()
+                if nowNanos >= nextFireTime {
+                    // Iteration overhead exceeded the target period. Re-anchor
+                    // to "now" so we don't unleash a burst trying to catch up;
+                    // sleep(0) preserves the per-iteration cancellation check.
+                    nextFireTime = nowNanos
+                    try? await delayer.sleep(nanoseconds: 0)
+                } else {
+                    try? await delayer.sleep(nanoseconds: nextFireTime - nowNanos)
+                }
             }
         }
+    }
+
+    private func checkEdgeLimitViolation(for macro: Macro) -> EdgeZone? {
+        guard macro.edgeLimits.isEnabled else { return nil }
+        let location = mouseInfo.currentMouseLocation()
+        guard let screen = screenInfo.screen(containing: location) else { return nil }
+        if case .violated(let zone) = EdgeProximityChecker.check(
+            mouseLocation: location,
+            screenFrame: screen.frame,
+            limits: macro.edgeLimits
+        ) {
+            return zone
+        }
+        return nil
     }
     
     private func shouldStopIteration(currentCount: Int, maxCount: Int) -> Bool {
@@ -213,12 +268,6 @@ final class MacroExecutorService: ObservableObject, MacroExecutorServiceProtocol
         
         // Execute the action
         await executeAction(macro.action)
-    }
-    
-    private func applyIterationDelay(macro: Macro) async {
-        let delay = calculateDelay(baseDelay: macro.delay, randomize: macro.randomDelay, range: macro.randomDelayRange)
-        let delayNanos = UInt64(delay * 1_000_000)
-        try? await delayer.sleep(nanoseconds: delayNanos)
     }
     
     private func calculateDelay(baseDelay: Double, randomize: Bool, range: ClosedRange<Double>) -> Double {
@@ -454,9 +503,9 @@ final class MacroExecutorService: ObservableObject, MacroExecutorServiceProtocol
     
     private func showStopNotification(for macro: Macro) {
         guard macro.notificationPersistence == .startAndEnd else { return }
-        
+
         let metadata = buildNotificationMetadata(for: macro)
-        
+
         notificationService.showPopup(
             title: "Stopped \(macro.name)",
             subtitle: macro.actionDescription,
@@ -464,6 +513,21 @@ final class MacroExecutorService: ObservableObject, MacroExecutorServiceProtocol
             style: .warning,
             duration: 1.5,
             id: UUID() // New ID for stop notification
+        )
+    }
+
+    private func showEdgeLimitNotification(for macro: Macro, zone: EdgeZone) {
+        // Edge-limit stops are a safety event — always notify, regardless of
+        // the macro's notificationPersistence preference.
+        let metadata = buildNotificationMetadata(for: macro)
+
+        notificationService.showPopup(
+            title: "Stopped \(macro.name)",
+            subtitle: "Cursor reached \(zone.displayName)",
+            metadata: metadata,
+            style: .warning,
+            duration: 2.0,
+            id: UUID()
         )
     }
     

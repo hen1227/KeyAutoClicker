@@ -17,6 +17,7 @@ final class MacroEditorViewModelTests: XCTestCase {
     var sut: MacroEditorViewModel!
     var mockSoundService: MockSoundService!
     var mockNotificationService: MockNotificationService!
+    var mockEdgeLimitsPreview: MockEdgeLimitsPreview!
     var testMacro: Macro!
     var cancellables: Set<AnyCancellable>!
     
@@ -27,6 +28,7 @@ final class MacroEditorViewModelTests: XCTestCase {
         
         mockSoundService = MockSoundService()
         mockNotificationService = MockNotificationService()
+        mockEdgeLimitsPreview = MockEdgeLimitsPreview()
         testMacro = Macro(name: "Test Macro", action: AnyMacroAction(MouseClickAction()))
         cancellables = Set<AnyCancellable>()
     }
@@ -35,11 +37,12 @@ final class MacroEditorViewModelTests: XCTestCase {
         sut = nil
         mockSoundService = nil
         mockNotificationService = nil
+        mockEdgeLimitsPreview = nil
         testMacro = nil
         cancellables = nil
         try await super.tearDown()
     }
-    
+
     // Helper to create a fresh SUT
     private func createSUT(macro: Macro, isNew: Bool, onComplete: @escaping (Macro) -> Void = { _ in }) {
         sut = MacroEditorViewModel(
@@ -47,7 +50,8 @@ final class MacroEditorViewModelTests: XCTestCase {
             isNew: isNew,
             onComplete: onComplete,
             soundService: mockSoundService,
-            notificationService: mockNotificationService
+            notificationService: mockNotificationService,
+            edgeLimitsPreview: mockEdgeLimitsPreview
         )
     }
     
@@ -469,8 +473,201 @@ final class MacroEditorViewModelTests: XCTestCase {
     func testAvailableSounds_ReturnsServiceSounds() {
         // Given
         createSUT(macro: testMacro, isNew: true)
-        
+
         // Then
         XCTAssertEqual(sut.availableSounds, mockSoundService.availableSounds)
+    }
+
+    // MARK: - Edge Limit Tests
+
+    func testInitialization_edgeLimitsDefault_areDisabled() {
+        // Given
+        createSUT(macro: testMacro, isNew: true)
+
+        // Then
+        XCTAssertFalse(sut.macro.edgeLimits.isEnabled)
+        XCTAssertEqual(sut.macro.edgeLimits.threshold, 5.0)
+        XCTAssertTrue(sut.macro.edgeLimits.topLeft)
+        XCTAssertTrue(sut.macro.edgeLimits.bottomRight)
+    }
+
+    func testEdgeLimitsEnabledBinding_set_updatesMacro() {
+        // Given
+        createSUT(macro: testMacro, isNew: true)
+        let binding = sut.edgeLimitsEnabledBinding
+        XCTAssertFalse(binding.wrappedValue)
+
+        // When
+        binding.wrappedValue = true
+
+        // Then
+        XCTAssertTrue(sut.macro.edgeLimits.isEnabled)
+
+        // And toggling back
+        binding.wrappedValue = false
+        XCTAssertFalse(sut.macro.edgeLimits.isEnabled)
+    }
+
+    func testUpdateEdgeThreshold_clampsToMin() {
+        // Given
+        createSUT(macro: testMacro, isNew: true)
+
+        // When
+        sut.updateEdgeThreshold(0)
+
+        // Then
+        XCTAssertEqual(sut.macro.edgeLimits.threshold, EdgeLimitBounds.minThreshold)
+    }
+
+    func testUpdateEdgeThreshold_clampsToMax() {
+        // Given
+        createSUT(macro: testMacro, isNew: true)
+
+        // When
+        sut.updateEdgeThreshold(1000)
+
+        // Then
+        XCTAssertEqual(sut.macro.edgeLimits.threshold, EdgeLimitBounds.maxThreshold)
+    }
+
+    func testUpdateEdgeThreshold_inRange_setsExactValue() {
+        // Given
+        createSUT(macro: testMacro, isNew: true)
+
+        // When
+        sut.updateEdgeThreshold(42)
+
+        // Then
+        XCTAssertEqual(sut.macro.edgeLimits.threshold, 42)
+    }
+
+    func testToggleEdgeZone_updatesMacro() {
+        // Given
+        createSUT(macro: testMacro, isNew: true)
+
+        // When (toggle each zone off then verify)
+        for zone in EdgeZone.allCases {
+            sut.toggleEdgeZone(zone, enabled: false)
+            XCTAssertFalse(sut.isEdgeZoneEnabled(zone), "Zone \(zone) should be disabled")
+            XCTAssertFalse(sut.macro.edgeLimits.isZoneEnabled(zone))
+        }
+
+        // When (toggle each zone on)
+        for zone in EdgeZone.allCases {
+            sut.toggleEdgeZone(zone, enabled: true)
+            XCTAssertTrue(sut.isEdgeZoneEnabled(zone))
+            XCTAssertTrue(sut.macro.edgeLimits.isZoneEnabled(zone))
+        }
+    }
+
+    func testInitialization_doesNotShowPreview() {
+        // Given/When — creating the SUT initializes Combine bindings
+        createSUT(macro: testMacro, isNew: true)
+
+        // Then — initial publish is dropped, no preview shown
+        XCTAssertEqual(mockEdgeLimitsPreview.showCallCount, 0)
+    }
+
+    func testToggleEdgeZone_triggersPreviewShow() {
+        // Given
+        createSUT(macro: testMacro, isNew: true)
+        XCTAssertEqual(mockEdgeLimitsPreview.showCallCount, 0)
+
+        // When
+        sut.toggleEdgeZone(.topLeft, enabled: false)
+
+        // Then
+        XCTAssertEqual(mockEdgeLimitsPreview.showCallCount, 1)
+        XCTAssertEqual(mockEdgeLimitsPreview.lastShownLimits?.topLeft, false)
+    }
+
+    func testUpdateEdgeThreshold_triggersPreviewShow() {
+        // Given
+        createSUT(macro: testMacro, isNew: true)
+
+        // When
+        sut.updateEdgeThreshold(20)
+
+        // Then
+        XCTAssertEqual(mockEdgeLimitsPreview.showCallCount, 1)
+        XCTAssertEqual(mockEdgeLimitsPreview.lastShownLimits?.threshold, 20)
+    }
+
+    func testEnableEdgeLimits_triggersPreviewShow() {
+        // Given
+        createSUT(macro: testMacro, isNew: true)
+
+        // When
+        sut.edgeLimitsEnabledBinding.wrappedValue = true
+
+        // Then
+        XCTAssertEqual(mockEdgeLimitsPreview.showCallCount, 1)
+        XCTAssertEqual(mockEdgeLimitsPreview.lastShownLimits?.isEnabled, true)
+    }
+
+    func testNonEdgeLimitChanges_doNotTriggerPreview() {
+        // Given
+        createSUT(macro: testMacro, isNew: true)
+
+        // When — change unrelated fields
+        sut.macro.name = "Renamed"
+        sut.updateDelay("250")
+        sut.toggleIndefiniteRepeat(true)
+
+        // Then — preview never shown
+        XCTAssertEqual(mockEdgeLimitsPreview.showCallCount, 0)
+    }
+
+    func testRedundantEdgeLimitsAssignment_doesNotTriggerPreview() {
+        // Given
+        createSUT(macro: testMacro, isNew: true)
+
+        // When — set zone to its existing value
+        let alreadyEnabled = sut.macro.edgeLimits.topLeft
+        sut.toggleEdgeZone(.topLeft, enabled: alreadyEnabled)
+
+        // Then — removeDuplicates() suppresses no-op edits
+        XCTAssertEqual(mockEdgeLimitsPreview.showCallCount, 0)
+    }
+
+    func testIsEdgeZoneEnabled_reflectsMacroState() {
+        // Given
+        var macro = testMacro!
+        macro.edgeLimits = EdgeLimits(
+            isEnabled: true,
+            threshold: 5,
+            topLeft: false, top: true, topRight: false,
+            left: true, right: false,
+            bottomLeft: true, bottom: false, bottomRight: true
+        )
+        createSUT(macro: macro, isNew: false)
+
+        // Then
+        XCTAssertFalse(sut.isEdgeZoneEnabled(.topLeft))
+        XCTAssertTrue(sut.isEdgeZoneEnabled(.top))
+        XCTAssertFalse(sut.isEdgeZoneEnabled(.topRight))
+        XCTAssertTrue(sut.isEdgeZoneEnabled(.left))
+        XCTAssertFalse(sut.isEdgeZoneEnabled(.right))
+        XCTAssertTrue(sut.isEdgeZoneEnabled(.bottomLeft))
+        XCTAssertFalse(sut.isEdgeZoneEnabled(.bottom))
+        XCTAssertTrue(sut.isEdgeZoneEnabled(.bottomRight))
+    }
+}
+
+// MARK: - Mock
+
+@MainActor
+final class MockEdgeLimitsPreview: EdgeLimitsPreviewing {
+    var showCallCount = 0
+    var hideCallCount = 0
+    var lastShownLimits: EdgeLimits?
+
+    func show(limits: EdgeLimits) {
+        showCallCount += 1
+        lastShownLimits = limits
+    }
+
+    func hide() {
+        hideCallCount += 1
     }
 }

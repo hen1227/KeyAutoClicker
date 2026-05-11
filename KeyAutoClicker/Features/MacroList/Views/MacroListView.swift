@@ -10,9 +10,9 @@ import UniformTypeIdentifiers
 
 struct MacroListView: View {
     @State private var isDropTargeted: Bool = false
-    
+
     @StateObject private var viewModel: MacroListViewModel
-    
+
     init(
         appCoordinator: AppCoordinatorProtocol,
         inputListener: InputListenerProtocol,
@@ -35,21 +35,21 @@ struct MacroListView: View {
             inputListener: inputListener,
             coordinator: appCoordinator
         )
-        
+
         // This is the required syntax to assign a @StateObject in an init
         _viewModel = StateObject(wrappedValue: vm)
     }
-    
+
     var body: some View {
         VStack(spacing: 0) {
             // Header
             header
-                        
+
             // Permission Warning if needed
             if !viewModel.hasAccessibilityPermission {
                 permissionWarning
             }
-            
+
             // Main Content
             if viewModel.isLoading {
                 ProgressView("Loading macros...")
@@ -59,7 +59,7 @@ struct MacroListView: View {
             } else {
                 macroListView
             }
-            
+
             // Bottom Bar
             if !viewModel.macros.isEmpty {
                 Divider()
@@ -106,9 +106,9 @@ struct MacroListView: View {
         }
         .background(isDropTargeted ? Color.accentColor.opacity(0.15) : Color.clear)
     }
-    
+
     // MARK: - Header
-    
+
     private var header: some View {
         HStack(spacing: 16) {
             Spacer()
@@ -118,15 +118,15 @@ struct MacroListView: View {
                     .font(Font.title2.monospacedDigit())
                     .bold()
             }
-            
+
             Spacer()
-            
+
             // Action Buttons
             HStack(spacing: 12) {
                 if viewModel.macroCount > 0 {
                     addMacroMenu
                 }
-                
+
                 Button(action: {
                     viewModel.openSettings()
                 }) {
@@ -142,7 +142,7 @@ struct MacroListView: View {
         .background(Color(NSColor.windowBackgroundColor))
         .edgesIgnoringSafeArea(.vertical)
     }
-    
+
     private var addMacroMenu: some View {
         Menu {
             Button(action: {
@@ -150,15 +150,15 @@ struct MacroListView: View {
             }) {
                 Label("Auto Clicker", systemImage: "cursorarrow.click")
             }
-            
+
             Button(action: {
                 viewModel.createQuickMacro(type: .autoKeyPress)
             }) {
                 Label("Auto Key Presser", systemImage: "keyboard")
             }
-            
+
             Divider()
-            
+
             Button(action: {
                 Task {
                     await viewModel.importMacros()
@@ -176,9 +176,9 @@ struct MacroListView: View {
         .fixedSize()
         .accessibilityIdentifier("Add Macro")
     }
-    
+
     // MARK: - Permission Warning
-    
+
     private var permissionWarning: some View {
         HStack {
             Image(systemName: "exclamationmark.triangle.fill")
@@ -198,9 +198,9 @@ struct MacroListView: View {
         .padding(.vertical, 8)
         .background(Color.yellow.opacity(0.1))
     }
-    
+
     // MARK: - Main Content
-    
+
     private var macroListView: some View {
         ScrollView {
             VStack(spacing: 8) {
@@ -213,90 +213,21 @@ struct MacroListView: View {
             .padding(.vertical, 12)
         }
     }
-    
+
     private var emptyStateView: some View {
-        ScrollView {
-            VStack(spacing: 24) {
-                // Welcome Text
-                
-                VStack(spacing: 12) {
-                    Image("Icon")
-                        .resizable()
-                        .frame(width: 128, height: 128)
-                        .cornerRadius(8)
-                    
-                    Text("Welcome to KeyAutoClicker")
-                        .font(.title2)
-                        .fontWeight(.bold)
-                
+        MacroEmptyStateView(
+            onCreateAutoClicker: { viewModel.createQuickMacro(type: .autoClicker) },
+            onCreateAutoKeyPress: { viewModel.createQuickMacro(type: .autoKeyPress) },
+            onImport: {
+                Task {
+                    await viewModel.importMacros()
                 }
-                .padding(.top, 32)
-                
-                // Getting Started Cards
-                VStack(spacing: 16) {
-                    Text("Get Started")
-                        .font(.subheadline)
-                        .foregroundColor(.secondary)
-                    
-                    VStack(spacing: 12) {
-                        QuickStartButton(
-                            icon: "cursorarrow.click",
-                            title: "Auto Clicker",
-                            description: "Automate mouse clicks",
-                            color: .blue
-                        ) {
-                            viewModel.createQuickMacro(type: .autoClicker)
-                        }
-                        
-                        QuickStartButton(
-                            icon: "keyboard",
-                            title: "Auto Key Press",
-                            description: "Press keys repeatedly",
-                            color: .purple
-                        ) {
-                            viewModel.createQuickMacro(type: .autoKeyPress)
-                        }
-                        
-                        QuickStartButton(
-                            icon: "square.and.arrow.down",
-                            title: "Import Macro",
-                            description: "Load a saved macro",
-                            color: .green
-                        ) {
-                            Task {
-                                await viewModel.importMacros()
-                            }
-                        }
-                    }
-                }
-                .padding(.horizontal, 20)
-                
-                // Tips Section
-                VStack(spacing: 8) {
-                    HStack(spacing: 6) {
-                        Image(systemName: "lightbulb")
-                            .foregroundColor(.orange)
-                            .font(.caption)
-                        Text("Tip:")
-                            .fontWeight(.semibold)
-                            .font(.caption)
-                        Text("Drag and drop .json files here to import macros")
-                            .foregroundColor(.secondary)
-                            .font(.caption)
-                    }
-                    .padding(10)
-                    .background(Color.orange.opacity(0.1))
-                    .cornerRadius(8)
-                }
-                .padding(.horizontal, 20)
-                .padding(.bottom, 20)
             }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        )
     }
-    
+
     // MARK: - Bottom Bar
-    
+
     private var bottomBar: some View {
         HStack {
             if viewModel.hasActiveMacros {
@@ -319,14 +250,14 @@ struct MacroListView: View {
                         .foregroundColor(.secondary)
                 }
             }
-            
+
             HStack(spacing: 8) {
                 Text("E-Stop:")
                     .font(.caption)
                     .foregroundColor(.secondary)
                     .lineLimit(2)
                     .frame(minWidth: 40)
-                
+
                 KeyShortcutButton(
                     shortcut: Binding(
                         get: { viewModel.globalStopShortcut },
@@ -336,8 +267,8 @@ struct MacroListView: View {
                 .controlSize(.small)
             }
             .padding(.horizontal, 8)
-            
-            
+
+
             Button(action: {
                 viewModel.stopAllMacros()
             }) {
@@ -346,11 +277,11 @@ struct MacroListView: View {
             .buttonStyle(.bordered)
             .controlSize(.regular)
             .disabled(!viewModel.hasActiveMacros)
-                        
-            
-            
+
+
+
             Spacer()
-            
+
             Button(action: {
                 Task {
                     await viewModel.exportAllMacros()

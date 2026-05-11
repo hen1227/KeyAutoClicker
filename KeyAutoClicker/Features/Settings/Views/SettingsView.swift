@@ -9,14 +9,14 @@ import SwiftUI
 
 struct SettingsView: View {
     @StateObject private var viewModel: SettingsViewModel
-    
+
     init(soundService: SoundServiceProtocol,
          storageService: StorageServiceProtocol,
          permissionService: PermissionServiceProtocol,
          notificationService: NotificationServiceProtocol,
          settingsService: SettingsServiceProtocol,
          macroService: MacroServiceProtocol) {
-        
+
         _viewModel = StateObject(wrappedValue: SettingsViewModel(
             soundService: soundService,
             storageService: storageService,
@@ -26,37 +26,37 @@ struct SettingsView: View {
             macroService: macroService
         ))
     }
-    
+
     var body: some View {
         ScrollView {
             VStack(spacing: 20) {
-                
+
                 // MARK: - About Footer
                 VStack(spacing: 12) {
                     Image(nsImage: NSImage(named: "Icon") ?? NSImage())
                         .resizable()
                         .frame(width: 64, height: 64)
-                    
+
                     VStack(spacing: 4) {
                         Text("KeyAutoClicker")
                             .font(.headline)
-                        
+
                         Text(viewModel.appVersion)
                             .font(.subheadline)
                             .foregroundColor(.secondary)
                     }
-                    
+
                     Button("View on GitHub") {
                         viewModel.openGitHubRepo()
                     }
                     .buttonStyle(.link)
                 }
                 .padding(.top, 12)
-                
+
                 // MARK: - Application Section
                 Section {
                     SettingsSectionHeader(title: "Application")
-                    
+
                     VStack(spacing: 0) {
                         SettingsRow(title: "Show in Menu Bar", icon: "menubar.rectangle") {
                             Toggle("", isOn: Binding(
@@ -66,10 +66,10 @@ struct SettingsView: View {
                             .toggleStyle(.switch)
                             .disabled(!viewModel.settings.showInDock)
                         }
-                        
+
                         Divider()
                             .padding(.leading, 40)
-                        
+
                         SettingsRow(title: "Show in Dock", icon: "dock.rectangle") {
                             Toggle("", isOn: Binding(
                                 get: { viewModel.settings.showInDock },
@@ -78,10 +78,10 @@ struct SettingsView: View {
                             .toggleStyle(.switch)
                             .disabled(!viewModel.settings.showInMenuBar)
                         }
-                        
+
                         Divider()
                             .padding(.leading, 40)
-                        
+
                         SettingsRow(title: "Stay Open When Closed", icon: "arrow.triangle.2.circlepath") {
                             Toggle("", isOn: Binding(
                                 get: { viewModel.settings.keepRunningOnClose },
@@ -98,11 +98,11 @@ struct SettingsView: View {
                             .stroke(Color(nsColor: .separatorColor), lineWidth: 1)
                     )
                 }
-                
+
                 // MARK: - Shortcuts Section
                 Section {
                     SettingsSectionHeader(title: "Global Shortcuts")
-                    
+
                     VStack(spacing: 0) {
                         SettingsRow(title: "Global Stop Key", subtitle: "Stops all running macros immediately", icon: "xmark.octagon") {
                             KeyShortcutButton(shortcut: Binding(
@@ -121,11 +121,11 @@ struct SettingsView: View {
                         .font(.caption)
                         .foregroundColor(.secondary)
                 }
-                
+
                 // MARK: - Notifications Section
                 Section {
                     SettingsSectionHeader(title: "Notifications")
-                    
+
                     VStack(spacing: 0) {
                         SettingsRow(title: "Compact Notifications", subtitle: "Smaller, less intrusive popups", icon: "bell.badge") {
                             Toggle("", isOn: Binding(
@@ -134,10 +134,10 @@ struct SettingsView: View {
                             ))
                             .toggleStyle(.switch)
                         }
-                        
+
                         Divider()
                             .padding(.leading, 40)
-                        
+
                         SettingsRow(title: "Notification Position", icon: "rectangle.grid.1x2") {
                             Picker("", selection: Binding(
                                 get: { viewModel.settings.notificationPlacement },
@@ -157,30 +157,30 @@ struct SettingsView: View {
                         RoundedRectangle(cornerRadius: 10)
                             .stroke(Color(nsColor: .separatorColor), lineWidth: 1)
                     )
-                    
+
                     Text("Note: You can disable notifications for each macro individually.")
                         .font(.caption)
                         .foregroundColor(.secondary)
                 }
-                
+
                 // MARK: - Sound Effects Section
                 Section {
                     SettingsSectionHeader(title: "Sound Effects")
-                    
+
                     VStack(spacing: 0) {
 //                        SettingsRow(title: "Play Sounds", icon: "speaker.wave.2") {
 //                            Toggle("", isOn: $viewModel.settings.playSounds)
 //                                .toggleStyle(.switch)
 //                        }
-                        
+
 //                        Divider()
 //                            .padding(.leading, 40)
-                        
+
                         SettingsRow(title: "Volume", icon: "speaker.wave.3.fill") {
                             HStack {
                                 Slider(value: $viewModel.settings.soundVolume, in: 0...1)
                                     .frame(width: 100)
-                                
+
                                 Button(action: { viewModel.testSound() }) {
                                     Image(systemName: "play.circle")
                                 }
@@ -196,11 +196,11 @@ struct SettingsView: View {
                             .stroke(Color(nsColor: .separatorColor), lineWidth: 1)
                     )
                 }
-                
+
                 // MARK: - Macro Backup Section
                 Section {
                     SettingsSectionHeader(title: "Macro Backup")
-                    
+
                     VStack(spacing: 12) {
                         HStack(spacing: 12) {
                             Button {
@@ -210,7 +210,7 @@ struct SettingsView: View {
                                     .frame(maxWidth: .infinity)
                             }
                             .controlSize(.large)
-                            
+
                             Button {
                                 viewModel.importMacros()
                             } label: {
@@ -219,13 +219,13 @@ struct SettingsView: View {
                             }
                             .controlSize(.large)
                         }
-                        
+
                         if viewModel.exportSuccessful {
                             Text("Export Successful!")
                                 .foregroundColor(.green)
                                 .font(.caption)
                         }
-                        
+
                         if viewModel.importSuccessful {
                             Text("Import Successful!")
                                 .foregroundColor(.green)
@@ -240,17 +240,17 @@ struct SettingsView: View {
                             .stroke(Color(nsColor: .separatorColor), lineWidth: 1)
                     )
                 }
-                
+
                 // MARK: - Accessibility Section
                 Section {
                     SettingsSectionHeader(title: "Permissions")
-                    
+
                     VStack(alignment: .leading, spacing: 0) {
                         HStack {
                             Image(systemName: viewModel.hasAccessibilityPermission ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
                                 .font(.title2)
                                 .foregroundColor(viewModel.hasAccessibilityPermission ? .green : .yellow)
-                            
+
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(viewModel.hasAccessibilityPermission ? "Accessibility Access Granted" : "Accessibility Access Required")
                                     .font(.headline)
@@ -258,9 +258,9 @@ struct SettingsView: View {
                                     .font(.caption)
                                     .foregroundColor(.secondary)
                             }
-                            
+
                             Spacer()
-                            
+
                             if !viewModel.hasAccessibilityPermission {
                                 Button("Open Settings") {
                                     viewModel.openAccessibilityPreferences()
@@ -276,11 +276,11 @@ struct SettingsView: View {
                             .stroke(Color(nsColor: .separatorColor), lineWidth: 1)
                     )
                 }
-                
+
                 // MARK: - Danger Zone / Reset
                 Section {
                     SettingsSectionHeader(title: "Reset")
-                    
+
                     VStack(spacing: 0) {
                         Button(role: .destructive) {
                             viewModel.showResetAlert = true
@@ -299,7 +299,7 @@ struct SettingsView: View {
                             .stroke(Color(nsColor: .separatorColor), lineWidth: 1)
                     )
                 }
-                
+
                 // MARK: Footer Info
                 VStack(spacing: 12) {
                     Text("Made with ❤️ by Henry Abrahamsen")
@@ -311,7 +311,7 @@ struct SettingsView: View {
                 }
             }
             .padding(32)
-            
+
         }
         .frame(width: 550, height: 600)
         .background(Color(nsColor: .windowBackgroundColor)) // Ensure background for scroll view
@@ -330,5 +330,3 @@ struct SettingsView: View {
         }
     }
 }
-
-

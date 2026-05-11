@@ -25,6 +25,7 @@ class MacroExecutorServiceTests: XCTestCase {
     var mockMouseInfo: MockMouseInfoProvider!
     var mockRandomProvider: MockRandomNumberProvider!
     var mockModifierMonitor: MockModifierFlagMonitor!
+    var mockClock: MockMonotonicClock!
     
     var cancellables: Set<AnyCancellable>!
     
@@ -43,6 +44,7 @@ class MacroExecutorServiceTests: XCTestCase {
         mockMouseInfo = MockMouseInfoProvider()
         mockRandomProvider = MockRandomNumberProvider()
         mockModifierMonitor = MockModifierFlagMonitor()
+        mockClock = MockMonotonicClock()
         
         cancellables = []
         
@@ -68,10 +70,11 @@ class MacroExecutorServiceTests: XCTestCase {
         keyShortcut: KeyShortcut = KeyShortcut(key: "a", modifiers: [.shift], keyCode: 0),
         soundOnStart: String? = "No Sound",
         soundOnClick: String? = "No Sound",
-        notificationPersistence: NotificationPersistence = .startAndEnd
+        notificationPersistence: NotificationPersistence = .startAndEnd,
+        edgeLimits: EdgeLimits = .default
     ) -> Macro {
         let defaultAction = AnyMacroAction(MouseClickAction())
-        
+
         return Macro(
             id: id,
             name: name,
@@ -84,7 +87,18 @@ class MacroExecutorServiceTests: XCTestCase {
             repeatCount: repeatCount,
             notificationPersistence: notificationPersistence,
             soundOnClick: soundOnClick ?? "No Sound",
-            soundOnStart: soundOnStart ?? "No Sound"
+            soundOnStart: soundOnStart ?? "No Sound",
+            edgeLimits: edgeLimits
+        )
+    }
+
+    private func allZonesEnabledLimits(threshold: Double = 5) -> EdgeLimits {
+        EdgeLimits(
+            isEnabled: true,
+            threshold: threshold,
+            topLeft: true, top: true, topRight: true,
+            left: true, right: true,
+            bottomLeft: true, bottom: true, bottomRight: true
         )
     }
     
@@ -543,7 +557,111 @@ class MacroExecutorServiceTests: XCTestCase {
         let actualSleepCalls = await mockDelayer.sleepCalls
         XCTAssertEqual(actualSleepCalls, expectedSleepCalls)
     }
-    
+
+    // MARK: - Target-Time Scheduling Tests
+
+    func testIterationOverhead_IsSubtractedFromNextSleep() async {
+        // Given — 100ms period, iteration "takes" 30ms of mock-clock time.
+        // Target-time scheduler should sleep 70ms, not 100ms.
+        mockPermissionService.hasAccessibilityPermissionSubject.send(true)
+        let sut = createService()
+        let macro = createTestMacro(delay: 100, repeatCount: 2)
+
+        // Advance the mock clock by 30ms whenever the iteration's click sound
+        // plays. (First playSound call is the start sound, which fires before
+        // the loop reads `nextFireTime` — its advance is absorbed into the
+        // baseline. Subsequent calls are inside the iteration body.)
+        mockSoundService.onPlaySound = { [weak mockClock, weak mockSoundService] _ in
+            guard let mockClock, let mockSoundService else { return }
+            if mockSoundService.playSoundCallCount > 1 {
+                mockClock.advance(byMilliseconds: 30)
+            }
+        }
+
+        // When
+        let executionTask = await sut.executeMacro(macro)
+
+        // Initial delay (unchanged: pre-loop intentional wait)
+        await mockDelayer.waitForSleeps(count: 1)
+        let initial = await mockDelayer.sleepCalls[0]
+        XCTAssertEqual(initial, 100_000_000)
+        await mockDelayer.resumeNextSleep()
+
+        // Loop residual: 100ms period − 30ms iteration overhead = 70ms
+        await mockDelayer.waitForSleeps(count: 2)
+        let residual = await mockDelayer.sleepCalls[1]
+        XCTAssertEqual(residual, 70_000_000,
+            "Scheduler should subtract iteration overhead from the target period.")
+
+        await mockDelayer.resumeNextSleep()
+        await executionTask?.value
+    }
+
+    func testIterationOverhead_GreaterThanPeriod_SleepsZero() async {
+        // Given — 50ms period, iteration "takes" 200ms. Overhead > period,
+        // so the scheduler should clamp the residual to 0 (no negative,
+        // no burst catch-up).
+        mockPermissionService.hasAccessibilityPermissionSubject.send(true)
+        let sut = createService()
+        let macro = createTestMacro(delay: 50, repeatCount: 2)
+
+        mockSoundService.onPlaySound = { [weak mockClock, weak mockSoundService] _ in
+            guard let mockClock, let mockSoundService else { return }
+            if mockSoundService.playSoundCallCount > 1 {
+                mockClock.advance(byMilliseconds: 200)
+            }
+        }
+
+        // When
+        let executionTask = await sut.executeMacro(macro)
+        await mockDelayer.waitAndResumeNextSleep() // initial delay
+
+        // Then — residual clamps to 0
+        await mockDelayer.waitForSleeps(count: 2)
+        let residual = await mockDelayer.sleepCalls[1]
+        XCTAssertEqual(residual, 0,
+            "When iteration overhead exceeds the period, sleep should be 0 — not negative, not a burst.")
+
+        await mockDelayer.resumeNextSleep()
+        await executionTask?.value
+    }
+
+    func testRandomDelay_RandomizesTargetPeriod_NotResidual() async {
+        // Given — base 100ms, range 1.0...2.0 with mockRandom value 0.5
+        // → multiplier = 1.0 + 0.5*(2.0-1.0) = 1.5 → target period 150ms.
+        // Iteration takes 20ms → residual should be 130ms.
+        mockPermissionService.hasAccessibilityPermissionSubject.send(true)
+        mockRandomProvider.randomValues = [0.5]
+        let sut = createService()
+        let macro = createTestMacro(
+            delay: 100,
+            repeatCount: 2,
+            randomDelay: true,
+            randomDelayRange: 1.0...2.0
+        )
+
+        mockSoundService.onPlaySound = { [weak mockClock, weak mockSoundService] _ in
+            guard let mockClock, let mockSoundService else { return }
+            if mockSoundService.playSoundCallCount > 1 {
+                mockClock.advance(byMilliseconds: 20)
+            }
+        }
+
+        // When
+        let executionTask = await sut.executeMacro(macro)
+        await mockDelayer.waitAndResumeNextSleep() // initial delay (no random)
+
+        // Then — random multiplier scales the *period* (150ms), overhead (20ms)
+        // is subtracted from that → residual = 130ms.
+        await mockDelayer.waitForSleeps(count: 2)
+        let residual = await mockDelayer.sleepCalls[1]
+        XCTAssertEqual(residual, 130_000_000,
+            "Random multiplier scales the target period; overhead subtracts from the scaled value.")
+
+        await mockDelayer.resumeNextSleep()
+        await executionTask?.value
+    }
+
     // MARK: - Modifier Flag Tests
     
     func testMouseClick_WithSystemModifier_PostsEventWithFlag() async {
@@ -839,8 +957,207 @@ class MacroExecutorServiceTests: XCTestCase {
         XCTAssertEqual(continuationsCount, 0)
     }
     
+    // MARK: - Edge Limit Tests
+
+    func testExecution_edgeLimitsDisabled_doesNotStop() async {
+        // Given — limits disabled by default; cursor at corner shouldn't matter
+        mockPermissionService.hasAccessibilityPermissionSubject.send(true)
+        mockMouseInfo.mouseLocation = CGPoint(x: 1, y: 899)
+        mockScreenInfo.screenContainingResult = MockNSScreen(frame: NSRect(x: 0, y: 0, width: 1440, height: 900))
+
+        let sut = createService()
+        let macro = createTestMacro(delay: 10, repeatCount: 3)
+
+        // When
+        let executionTask = await sut.executeMacro(macro)
+        await mockDelayer.waitAndResumeNextSleep() // initial
+        await mockDelayer.waitAndResumeNextSleep() // iter 1 → 2
+        await mockDelayer.waitAndResumeNextSleep() // iter 2 → 3
+        await executionTask?.value
+
+        // Then
+        XCTAssertEqual(mockEventPoster.mouseDownEvents.count, 3)
+        XCTAssertFalse(sut.isActive(macro))
+        // screen lookup should not have been called since limits were disabled
+        XCTAssertEqual(mockScreenInfo.screenContainingCallCount, 0)
+    }
+
+    func testExecution_mouseAtCornerOnStart_zeroIterations() async {
+        // Given — limits enabled, mouse already in top-left corner
+        mockPermissionService.hasAccessibilityPermissionSubject.send(true)
+        mockMouseInfo.mouseLocation = CGPoint(x: 1, y: 899)
+        mockScreenInfo.screenContainingResult = MockNSScreen(frame: NSRect(x: 0, y: 0, width: 1440, height: 900))
+
+        let sut = createService()
+        let macro = createTestMacro(
+            delay: 10,
+            repeatCount: 5,
+            edgeLimits: allZonesEnabledLimits()
+        )
+
+        // When
+        let executionTask = await sut.executeMacro(macro)
+        await mockDelayer.waitAndResumeNextSleep() // initial delay only
+        await executionTask?.value
+
+        // Then — no clicks emitted, macro stopped
+        XCTAssertEqual(mockEventPoster.mouseDownEvents.count, 0)
+        XCTAssertFalse(sut.isActive(macro))
+        XCTAssertGreaterThan(mockScreenInfo.screenContainingCallCount, 0)
+    }
+
+    func testExecution_mouseMovesToEdgeMidRun_breaks() async {
+        // Given — start at center, move to corner mid-run
+        mockPermissionService.hasAccessibilityPermissionSubject.send(true)
+        mockMouseInfo.mouseLocation = CGPoint(x: 720, y: 450)
+        mockScreenInfo.screenContainingResult = MockNSScreen(frame: NSRect(x: 0, y: 0, width: 1440, height: 900))
+
+        let sut = createService()
+        let macro = createTestMacro(
+            delay: 10,
+            repeatCount: 5,
+            edgeLimits: allZonesEnabledLimits()
+        )
+
+        // When
+        let executionTask = await sut.executeMacro(macro)
+
+        // Initial delay — sleep 1
+        await mockDelayer.waitForSleeps(count: 1)
+        await mockDelayer.resumeNextSleep()
+
+        // After iteration 1 click, sleep 2 (loop delay) is enqueued
+        await mockDelayer.waitForSleeps(count: 2)
+        XCTAssertEqual(mockEventPoster.mouseDownEvents.count, 1)
+        await mockDelayer.resumeNextSleep()
+
+        // After iteration 2 click, sleep 3 enqueued
+        await mockDelayer.waitForSleeps(count: 3)
+        XCTAssertEqual(mockEventPoster.mouseDownEvents.count, 2)
+
+        // Move mouse to top-left corner before iteration 3
+        mockMouseInfo.mouseLocation = CGPoint(x: 1, y: 899)
+        await mockDelayer.resumeNextSleep()
+
+        await executionTask?.value
+
+        // Then — only 2 clicks, then edge-limit triggered
+        XCTAssertEqual(mockEventPoster.mouseDownEvents.count, 2)
+        XCTAssertFalse(sut.isActive(macro))
+    }
+
+    func testExecution_edgeLimitWithDisabledZoneAtCursor_doesNotStop() async {
+        // Given — only `top` enabled, cursor in bottom-left corner
+        mockPermissionService.hasAccessibilityPermissionSubject.send(true)
+        mockMouseInfo.mouseLocation = CGPoint(x: 1, y: 1)
+        mockScreenInfo.screenContainingResult = MockNSScreen(frame: NSRect(x: 0, y: 0, width: 1440, height: 900))
+
+        let limits = EdgeLimits(
+            isEnabled: true,
+            threshold: 5,
+            topLeft: false, top: true, topRight: false,
+            left: false, right: false,
+            bottomLeft: false, bottom: false, bottomRight: false
+        )
+
+        let sut = createService()
+        let macro = createTestMacro(delay: 10, repeatCount: 3, edgeLimits: limits)
+
+        // When
+        let executionTask = await sut.executeMacro(macro)
+        await mockDelayer.waitAndResumeNextSleep() // initial
+        await mockDelayer.waitAndResumeNextSleep() // iter 1 → 2
+        await mockDelayer.waitAndResumeNextSleep() // iter 2 → 3
+        await executionTask?.value
+
+        // Then — all 3 clicks emitted (cursor in BL but BL zone disabled)
+        XCTAssertEqual(mockEventPoster.mouseDownEvents.count, 3)
+    }
+
+    func testExecution_multiScreen_usesContainingScreen() async {
+        // Given — secondary monitor at (1440,0,1440,900); cursor near its left edge
+        mockPermissionService.hasAccessibilityPermissionSubject.send(true)
+        mockMouseInfo.mouseLocation = CGPoint(x: 1442, y: 450)
+        mockScreenInfo.screenContainingResult = MockNSScreen(frame: NSRect(x: 1440, y: 0, width: 1440, height: 900))
+
+        let limits = EdgeLimits(
+            isEnabled: true,
+            threshold: 5,
+            topLeft: false, top: false, topRight: false,
+            left: true, right: false,
+            bottomLeft: false, bottom: false, bottomRight: false
+        )
+
+        let sut = createService()
+        let macro = createTestMacro(delay: 10, repeatCount: 5, edgeLimits: limits)
+
+        // When
+        let executionTask = await sut.executeMacro(macro)
+        await mockDelayer.waitAndResumeNextSleep()
+        await executionTask?.value
+
+        // Then — cursor at left edge of secondary (x=1442 vs frame.minX=1440 → 2 px in)
+        XCTAssertEqual(mockEventPoster.mouseDownEvents.count, 0)
+        XCTAssertFalse(sut.isActive(macro))
+    }
+
+    func testExecution_edgeLimitTriggers_dispatchesEdgeLimitNotification() async {
+        // Given — cursor at corner, persistence=.none (edge-limit notification should still fire)
+        mockPermissionService.hasAccessibilityPermissionSubject.send(true)
+        mockMouseInfo.mouseLocation = CGPoint(x: 1, y: 899)
+        mockScreenInfo.screenContainingResult = MockNSScreen(frame: NSRect(x: 0, y: 0, width: 1440, height: 900))
+
+        let sut = createService()
+        let macro = createTestMacro(
+            delay: 10,
+            repeatCount: 5,
+            notificationPersistence: .none,
+            edgeLimits: allZonesEnabledLimits()
+        )
+
+        // When
+        let executionTask = await sut.executeMacro(macro)
+        await mockDelayer.waitAndResumeNextSleep()
+        await executionTask?.value
+
+        // Then — exactly one notification (the edge-limit one) despite persistence=.none
+        XCTAssertEqual(mockNotificationService.showPopupCallCount, 1)
+        XCTAssertEqual(mockNotificationService.lastShownNotification?.style, .warning)
+        XCTAssertTrue(
+            mockNotificationService.lastShownNotification?.subtitle?.contains("Cursor reached") ?? false,
+            "Subtitle should announce the triggering zone"
+        )
+        XCTAssertTrue(
+            mockNotificationService.lastShownNotification?.subtitle?.contains("top-left corner") ?? false,
+            "Subtitle should name the actual zone"
+        )
+    }
+
+    func testExecution_edgeLimitNoScreen_doesNotStop() async {
+        // Given — limits enabled but screen lookup returns nil (no screen contains cursor)
+        mockPermissionService.hasAccessibilityPermissionSubject.send(true)
+        mockMouseInfo.mouseLocation = CGPoint(x: 1, y: 899)
+        mockScreenInfo.screenContainingResult = nil
+
+        let sut = createService()
+        let macro = createTestMacro(
+            delay: 10,
+            repeatCount: 2,
+            edgeLimits: allZonesEnabledLimits()
+        )
+
+        // When
+        let executionTask = await sut.executeMacro(macro)
+        await mockDelayer.waitAndResumeNextSleep()
+        await mockDelayer.waitAndResumeNextSleep()
+        await executionTask?.value
+
+        // Then — fail-open: without a screen frame to compare against, run normally
+        XCTAssertEqual(mockEventPoster.mouseDownEvents.count, 2)
+    }
+
     // MARK: - Helper Methods
-    
+
     private func resetMocks() async {
         await mockNotificationService.reset()
         await mockSoundService.reset()
@@ -851,6 +1168,7 @@ class MacroExecutorServiceTests: XCTestCase {
         await mockMouseInfo.reset()
         await mockRandomProvider.reset()
         await mockModifierMonitor.reset()
+        mockClock.reset()
     }
     
     private func createService() -> MacroExecutorService {
@@ -864,7 +1182,8 @@ class MacroExecutorServiceTests: XCTestCase {
             delayer: mockDelayer,
             screenInfo: mockScreenInfo,
             mouseInfo: mockMouseInfo,
-            randomNumberProvider: mockRandomProvider
+            randomNumberProvider: mockRandomProvider,
+            clock: mockClock
         )
     }
 }
