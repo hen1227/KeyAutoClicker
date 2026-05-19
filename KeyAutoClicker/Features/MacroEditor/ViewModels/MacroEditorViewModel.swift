@@ -145,6 +145,13 @@ final class MacroEditorViewModel: ObservableObject {
         isEditingTiming = false
         
         // Clamp CPS to between 0.00001 and 30
+        guard macro.delay.isFinite, macro.delay > 0 else {
+            macro.delay = 1000.0 / 30.0
+            delayInput = String(format: "%.0f", macro.delay)
+            cpsInput = formatCPS(delayMS: macro.delay)
+            return
+        }
+
         let currentCPS = 1000.0 / macro.delay
         let clampedCPS = max(min(currentCPS, 30), 0.00001)
         macro.delay = 1000.0 / clampedCPS
@@ -162,6 +169,7 @@ final class MacroEditorViewModel: ObservableObject {
     }
     
     func save() async {
+        finishTimingEdit()
         await onComplete?(macro)
     }
     
@@ -205,6 +213,24 @@ final class MacroEditorViewModel: ObservableObject {
     func updateKeyPressKey(_ shortcut: KeyShortcut) {
         guard var action = keyPressAction else { return }
         action.simulatedKey = shortcut
+        macro.action = AnyMacroAction(action)
+    }
+
+    // MARK: - Text Input Action Methods
+
+    var textInputAction: TextInputAction? {
+        macro.action.base as? TextInputAction
+    }
+
+    func updateTextInputText(_ text: String) {
+        guard var action = textInputAction else { return }
+        action.text = text
+        macro.action = AnyMacroAction(action)
+    }
+
+    func updateTextInputPerCharacterDelay(_ delay: TimeInterval) {
+        guard var action = textInputAction else { return }
+        action.perCharacterDelay = max(0, delay)
         macro.action = AnyMacroAction(action)
     }
 

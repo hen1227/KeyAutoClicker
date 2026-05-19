@@ -11,6 +11,7 @@ struct KeyPressEditorView: View {
     @ObservedObject var viewModel: MacroEditorViewModel
 
     @StateObject private var recorder = KeyShortcutRecorderViewModel()
+    @Environment(\.macroAccent) private var accent
 
     private var action: KeyPressAction? {
         viewModel.keyPressAction
@@ -117,27 +118,27 @@ struct KeyPressEditorView: View {
     }
 
     private var fillColor: Color {
-        if recorder.isRecording { return Color.accentColor.opacity(0.18) }
+        if recorder.isRecording { return accent.opacity(0.18) }
         if isUnbound { return Color.orange.opacity(0.08) }
-        return Color.accentColor.opacity(0.10)
+        return accent.opacity(0.10)
     }
 
     private var strokeColor: Color {
-        if recorder.isRecording { return Color.accentColor }
+        if recorder.isRecording { return accent }
         if isUnbound { return Color.orange.opacity(0.65) }
-        return Color.accentColor.opacity(0.55)
+        return accent.opacity(0.55)
     }
 
     private var textColor: Color {
-        if recorder.isRecording { return Color.accentColor }
+        if recorder.isRecording { return accent }
         if isUnbound { return Color.orange }
         return Color.primary
     }
 
     private var accentForeground: Color {
-        if recorder.isRecording { return Color.accentColor }
+        if recorder.isRecording { return accent }
         if isUnbound { return Color.orange }
-        return Color.accentColor
+        return accent
     }
 
     private var statusIcon: String {
@@ -147,7 +148,7 @@ struct KeyPressEditorView: View {
     }
 
     private var statusTint: Color {
-        if recorder.isRecording { return Color.accentColor }
+        if recorder.isRecording { return accent }
         if isUnbound { return Color.orange }
         return Color.green
     }

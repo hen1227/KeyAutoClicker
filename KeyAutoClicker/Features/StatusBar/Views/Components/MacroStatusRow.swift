@@ -3,6 +3,7 @@ import SwiftUI
 struct MacroStatusRow: View {
     let macro: Macro
     let isActive: Bool
+    let canRun: Bool
     let action: () -> Void
 
     var body: some View {
@@ -13,11 +14,18 @@ struct MacroStatusRow: View {
                     .fill(isActive ? Color.green : Color.secondary.opacity(0.3))
                     .frame(width: 8, height: 8)
 
-                // Icon
-                Image(systemName: macro.action.base.icon)
-                    .font(.system(size: 14))
-                    .foregroundColor(.secondary)
-                    .frame(width: 20)
+                // Icon — user-chosen emoji takes precedence over the default SF Symbol
+                Group {
+                    if !macro.emoji.isEmpty {
+                        Text(macro.emoji)
+                            .font(.system(size: 14))
+                    } else {
+                        Image(systemName: macro.action.base.icon)
+                            .font(.system(size: 14))
+                            .foregroundColor(.secondary)
+                    }
+                }
+                .frame(width: 20)
 
                 // Name
                 Text(macro.name)
@@ -27,17 +35,17 @@ struct MacroStatusRow: View {
                 Spacer()
 
                 // Active State Text
-                if isActive {
-                    Text("Running")
-                        .font(.caption)
-                        .foregroundColor(.secondary)
+                Text(statusText)
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+                    .opacity(statusText.isEmpty ? 0 : 1)
                 }
-            }
             .padding(.horizontal, 16)
             .padding(.vertical, 10)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .disabled(!canRun && !isActive)
         .onHover { isHovered in
             if isHovered {
                 NSCursor.pointingHand.push()
@@ -45,5 +53,12 @@ struct MacroStatusRow: View {
                 NSCursor.pop()
             }
         }
+    }
+
+    private var statusText: String {
+        if isActive { return "Running" }
+        if !macro.isEnabled { return "Disabled" }
+        if !canRun { return "Incomplete" }
+        return ""
     }
 }

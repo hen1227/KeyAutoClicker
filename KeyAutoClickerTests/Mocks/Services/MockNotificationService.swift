@@ -29,11 +29,13 @@ final class MockNotificationService: NotificationServiceProtocol {
     var dismissAllPopupsCallCount = 0
     var setPlacementCallCount = 0
     var setDefaultDurationCallCount = 0
+    var setCompactModeCallCount = 0
     
     var lastShownNotification: NotificationData?
     var lastDismissedPopupID: UUID?
     var lastSetPlacement: NotificationPlacement?
     var lastSetDefaultDuration: TimeInterval?
+    var lastSetCompactMode: Bool?
     
     // MARK: - Protocol Methods
     
@@ -88,7 +90,8 @@ final class MockNotificationService: NotificationServiceProtocol {
     }
     
     func setCompactMode(_ isCompact: Bool) {
-        // No-op for mock, or track it if needed
+        setCompactModeCallCount += 1
+        lastSetCompactMode = isCompact
     }
     
     // MARK: - Test Helper
@@ -102,10 +105,12 @@ final class MockNotificationService: NotificationServiceProtocol {
         dismissAllPopupsCallCount = 0
         setPlacementCallCount = 0
         setDefaultDurationCallCount = 0
+        setCompactModeCallCount = 0
         
         lastShownNotification = nil
         lastDismissedPopupID = nil
         lastSetPlacement = nil
         lastSetDefaultDuration = nil
+        lastSetCompactMode = nil
     }
 }

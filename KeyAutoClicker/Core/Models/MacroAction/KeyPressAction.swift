@@ -66,10 +66,10 @@ struct KeyPressAction: MacroAction, Equatable {
     
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        id = try container.decode(UUID.self, forKey: .id)
-        name = try container.decode(String.self, forKey: .name)
-        keyShortcut = try container.decode(KeyShortcut.self, forKey: .keyShortcut)
-        simulatedKey = try container.decode(KeyShortcut.self, forKey: .simulatedKey)
+        id = try container.decodeIfPresent(UUID.self, forKey: .id) ?? UUID()
+        name = try container.decodeIfPresent(String.self, forKey: .name) ?? "Key Press"
+        keyShortcut = try container.decodeIfPresent(KeyShortcut.self, forKey: .keyShortcut) ?? .never
+        simulatedKey = try container.decodeIfPresent(KeyShortcut.self, forKey: .simulatedKey) ?? .never
         
         // Decode modifier flags if present
         if let rawFlags = try container.decodeIfPresent(UInt.self, forKey: .modifierFlags) {

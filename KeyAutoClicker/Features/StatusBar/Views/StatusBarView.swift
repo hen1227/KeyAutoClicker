@@ -42,12 +42,13 @@ struct StatusBarView: View {
             } else {
                 ScrollView {
                     LazyVStack(spacing: 0) {
-                        ForEach(viewModel.macros) { macro in
-                            MacroStatusRow(
-                                macro: macro,
-                                isActive: viewModel.isActive(macro),
-                                action: { viewModel.executeMacro(macro) }
-                            )
+	                        ForEach(viewModel.macros) { macro in
+	                            MacroStatusRow(
+	                                macro: macro,
+	                                isActive: viewModel.isActive(macro),
+	                                canRun: macro.isEnabled && macro.isValid,
+	                                action: { viewModel.executeMacro(macro) }
+	                            )
                             Divider()
                         }
                     }

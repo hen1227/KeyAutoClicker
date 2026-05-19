@@ -98,9 +98,9 @@ enum PermissionError: LocalizedError, Equatable {
     var errorDescription: String? {
         switch self {
         case .accessibilityDenied:
-            return "Accessibility permission denied. Please grant permission in System Settings."
+            return "System permission denied. Please grant permission in System Settings."
         case .accessibilityNotDetermined:
-            return "Accessibility permission status could not be determined."
+            return "System permission status could not be determined."
         case .systemPreferencesUnavailable:
             return "Unable to open System Settings."
         case .permissionCheckFailed(let error):
@@ -111,12 +111,11 @@ enum PermissionError: LocalizedError, Equatable {
     var recoverySuggestion: String? {
         switch self {
         case .accessibilityDenied, .accessibilityNotDetermined:
-            return "Open System Settings > Privacy & Security > Accessibility and grant permission to KeyAutoClicker."
+            return "Open System Settings > Privacy & Security and grant permission to KeyAutoClicker."
         case .systemPreferencesUnavailable:
-            return "Manually open System Settings and navigate to Privacy & Security > Accessibility."
+            return "Manually open System Settings and navigate to Privacy & Security."
         case .permissionCheckFailed:
             return "Try restarting the application or contact support if the issue persists."
         }
     }
 }
-

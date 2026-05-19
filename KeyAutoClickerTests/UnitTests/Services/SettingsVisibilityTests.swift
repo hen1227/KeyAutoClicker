@@ -70,6 +70,25 @@ class SettingsVisibilityTests: XCTestCase {
         XCTAssertEqual(mockEnforcer.lastPolicy, .regular)
     }
 
+    func testResetToDefaults_ReappliesActivationPolicy() {
+        // Given
+        service.set(showInDock: false)
+        let hideExpectation = XCTestExpectation(description: "Policy updated to accessory")
+        DispatchQueue.main.async { hideExpectation.fulfill() }
+        wait(for: [hideExpectation], timeout: 1.0)
+        XCTAssertEqual(mockEnforcer.lastPolicy, .accessory)
+
+        // When
+        service.resetToDefaults()
+        let resetExpectation = XCTestExpectation(description: "Policy reset to regular")
+        DispatchQueue.main.async { resetExpectation.fulfill() }
+        wait(for: [resetExpectation], timeout: 1.0)
+
+        // Then
+        XCTAssertTrue(service.settings.showInDock)
+        XCTAssertEqual(mockEnforcer.lastPolicy, .regular)
+    }
+
     func testPreventZombieState_DisableDock_WhenMenuBarHidden() {
         // Given Menu Bar is hidden
         service.set(showInMenuBar: false)

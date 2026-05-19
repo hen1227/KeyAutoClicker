@@ -277,8 +277,8 @@ final class PermissionService: ObservableObject, PermissionServiceProtocol {
     @MainActor
     private func showPermissionAlert() async {
         let response = alertPresenter.showAlert(
-            title: "Accessibility Permission Required",
-            message: "KeyAutoClicker needs accessibility permission to monitor and simulate keyboard and mouse events.\n\nClick 'Open Settings' to grant permission in System Settings.",
+            title: "System Permission Required",
+            message: "KeyAutoClicker requires system access to perform custom clicking and typing actions.\n\nClick 'Open Settings' to grant permission in System Settings.",
             style: .warning,
             buttons: ["Open Settings", "Cancel"]
         )
@@ -304,7 +304,7 @@ final class PermissionService: ObservableObject, PermissionServiceProtocol {
     private func showPermissionRevokedNotification() {
         notificationService.showPopup(
             title: "Permission Revoked",
-            subtitle: "KeyAutoClicker requires accessibility permission to function",
+            subtitle: "KeyAutoClicker requires system permission to function",
             metadata: NotificationMetadata(
                 icon: "exclamationmark.triangle.fill"
             ),
@@ -338,7 +338,7 @@ extension PermissionService {
         if hasAccessibilityPermission {
             return "All permissions granted"
         } else {
-            return "Accessibility permission required"
+            return "System permission required"
         }
     }
     

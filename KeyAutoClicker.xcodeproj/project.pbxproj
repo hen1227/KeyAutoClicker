@@ -6,6 +6,10 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		BAF000012F00000000000001 /* KeyAutoClicker/Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = BAF000022F00000000000002 /* KeyAutoClicker/Assets.xcassets */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXContainerItemProxy section */
 		BA39B7BB2DD9C3E0000D8899 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -27,34 +31,35 @@
 		BA39B7AC2DD9C3DF000D8899 /* KeyAutoClicker.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = KeyAutoClicker.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		BA39B7BA2DD9C3E0000D8899 /* KeyAutoClickerTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = KeyAutoClickerTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		BA39B7C42DD9C3E0000D8899 /* KeyAutoClickerUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = KeyAutoClickerUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		BABED4142FBCE657007120E4 /* AGENTS.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = AGENTS.md; sourceTree = "<group>"; };
+		BABED4152FBCE657007120E4 /* CLAUDE.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = CLAUDE.md; sourceTree = "<group>"; };
+		BABED4162FBCE657007120E4 /* LICENSE */ = {isa = PBXFileReference; lastKnownFileType = text; path = LICENSE; sourceTree = "<group>"; };
+		BABED4172FBCE657007120E4 /* single-image-promo@1586x992.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "single-image-promo@1586x992.png"; sourceTree = "<group>"; };
+		BABED4192FBCE657007120E4 /* 01-main-window@1440x900.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "01-main-window@1440x900.png"; sourceTree = "<group>"; };
+		BABED41A2FBCE657007120E4 /* 02-fast-autoclicker@1440x900.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "02-fast-autoclicker@1440x900.png"; sourceTree = "<group>"; };
+		BABED41B2FBCE657007120E4 /* 03-typetext-macro@1440x900.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "03-typetext-macro@1440x900.png"; sourceTree = "<group>"; };
+		BABED41C2FBCE657007120E4 /* 04-settings-macro@1440x900.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "04-settings-macro@1440x900.png"; sourceTree = "<group>"; };
+		BABED41E2FBCE657007120E4 /* screenshots.psd */ = {isa = PBXFileReference; lastKnownFileType = file; path = screenshots.psd; sourceTree = "<group>"; };
+		BABED4212FBCE657007120E4 /* README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = "<group>"; };
+		BAF000022F00000000000002 /* KeyAutoClicker/Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = KeyAutoClicker/Assets.xcassets; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
 		BA5D3B212EE9666300E865F3 /* Exceptions for "KeyAutoClicker" folder in "KeyAutoClicker" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
+				Assets.xcassets,
 				Images,
 			);
 			target = BA39B7AB2DD9C3DF000D8899 /* KeyAutoClicker */;
 		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
-/* Begin PBXFileSystemSynchronizedGroupBuildPhaseMembershipExceptionSet section */
-		BA39B8B02DDA9885000D8899 /* Exceptions for "KeyAutoClicker" folder in "Compile Sources" phase from "KeyAutoClicker" target */ = {
-			isa = PBXFileSystemSynchronizedGroupBuildPhaseMembershipExceptionSet;
-			buildPhase = BA39B7A82DD9C3DF000D8899 /* Sources */;
-			membershipExceptions = (
-				Assets.xcassets,
-			);
-		};
-/* End PBXFileSystemSynchronizedGroupBuildPhaseMembershipExceptionSet section */
-
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		BA39B7AE2DD9C3DF000D8899 /* KeyAutoClicker */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
 				BA5D3B212EE9666300E865F3 /* Exceptions for "KeyAutoClicker" folder in "KeyAutoClicker" target */,
-				BA39B8B02DDA9885000D8899 /* Exceptions for "KeyAutoClicker" folder in "Compile Sources" phase from "KeyAutoClicker" target */,
 			);
 			explicitFolders = (
 				Images,
@@ -102,9 +107,15 @@
 		BA39B7A32DD9C3DF000D8899 = {
 			isa = PBXGroup;
 			children = (
+				BABED4212FBCE657007120E4 /* README.md */,
+				BABED4142FBCE657007120E4 /* AGENTS.md */,
+				BABED4152FBCE657007120E4 /* CLAUDE.md */,
 				BA39B7AE2DD9C3DF000D8899 /* KeyAutoClicker */,
 				BA39B7BD2DD9C3E0000D8899 /* KeyAutoClickerTests */,
 				BA39B7C72DD9C3E0000D8899 /* KeyAutoClickerUITests */,
+				BAF000022F00000000000002 /* KeyAutoClicker/Assets.xcassets */,
+				BABED4202FBCE657007120E4 /* Marketing */,
+				BABED4162FBCE657007120E4 /* LICENSE */,
 				BA39B7AD2DD9C3DF000D8899 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -117,6 +128,43 @@
 				BA39B7C42DD9C3E0000D8899 /* KeyAutoClickerUITests.xctest */,
 			);
 			name = Products;
+			sourceTree = "<group>";
+		};
+		BABED4182FBCE657007120E4 /* promotional */ = {
+			isa = PBXGroup;
+			children = (
+				BABED4172FBCE657007120E4 /* single-image-promo@1586x992.png */,
+			);
+			path = promotional;
+			sourceTree = "<group>";
+		};
+		BABED41D2FBCE657007120E4 /* screenshots */ = {
+			isa = PBXGroup;
+			children = (
+				BABED4192FBCE657007120E4 /* 01-main-window@1440x900.png */,
+				BABED41A2FBCE657007120E4 /* 02-fast-autoclicker@1440x900.png */,
+				BABED41B2FBCE657007120E4 /* 03-typetext-macro@1440x900.png */,
+				BABED41C2FBCE657007120E4 /* 04-settings-macro@1440x900.png */,
+			);
+			path = screenshots;
+			sourceTree = "<group>";
+		};
+		BABED41F2FBCE657007120E4 /* AppStore */ = {
+			isa = PBXGroup;
+			children = (
+				BABED4182FBCE657007120E4 /* promotional */,
+				BABED41D2FBCE657007120E4 /* screenshots */,
+				BABED41E2FBCE657007120E4 /* screenshots.psd */,
+			);
+			path = AppStore;
+			sourceTree = "<group>";
+		};
+		BABED4202FBCE657007120E4 /* Marketing */ = {
+			isa = PBXGroup;
+			children = (
+				BABED41F2FBCE657007120E4 /* AppStore */,
+			);
+			path = Marketing;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -240,6 +288,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				BAF000012F00000000000001 /* KeyAutoClicker/Assets.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -351,7 +400,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
-				MACOSX_DEPLOYMENT_TARGET = 15.4;
+				MACOSX_DEPLOYMENT_TARGET = 14.6;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
@@ -409,7 +458,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
-				MACOSX_DEPLOYMENT_TARGET = 15.4;
+				MACOSX_DEPLOYMENT_TARGET = 14.6;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				SDKROOT = macosx;
@@ -428,7 +477,7 @@
 				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 11;
+				CURRENT_PROJECT_VERSION = 14;
 				DEVELOPMENT_TEAM = 5BHAWQJGY5;
 				ENABLE_HARDENED_RUNTIME = YES;
 				ENABLE_PREVIEWS = YES;
@@ -462,7 +511,7 @@
 				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 11;
+				CURRENT_PROJECT_VERSION = 14;
 				DEVELOPMENT_TEAM = 5BHAWQJGY5;
 				ENABLE_HARDENED_RUNTIME = YES;
 				ENABLE_PREVIEWS = YES;
@@ -492,7 +541,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = 5BHAWQJGY5;
 				GENERATE_INFOPLIST_FILE = YES;
-				MACOSX_DEPLOYMENT_TARGET = 15.4;
+				MACOSX_DEPLOYMENT_TARGET = 14.6;
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.henhen1227.KeyAutoClickerTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -510,7 +559,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = 5BHAWQJGY5;
 				GENERATE_INFOPLIST_FILE = YES;
-				MACOSX_DEPLOYMENT_TARGET = 15.4;
+				MACOSX_DEPLOYMENT_TARGET = 14.6;
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.henhen1227.KeyAutoClickerTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";

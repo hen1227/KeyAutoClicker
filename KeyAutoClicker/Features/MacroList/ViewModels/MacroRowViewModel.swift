@@ -58,8 +58,12 @@ final class MacroRowViewModel: ObservableObject {
         }
     }
     
-    var cpsText: String {
-        formatCPS(delayMS: macro.delay) + " CPS"
+    var timingText: String {
+        if let textInputAction = macro.action.base as? TextInputAction {
+            return formatTypingSpeed(perCharacterDelay: textInputAction.perCharacterDelay)
+        }
+
+        return formatCPS(delayMS: macro.delay) + " CPS"
     }
     
     var repeatText: String {
@@ -123,7 +127,9 @@ final class MacroRowViewModel: ObservableObject {
                 guard let self = self else { return false }
                 return activeExecutions[self.macro.id] == true
             }
-            .assign(to: \.isActive, on: self)
+            .sink { [weak self] isActive in
+                self?.isActive = isActive
+            }
             .store(in: &cancellables)
     }
     
@@ -198,6 +204,10 @@ final class MacroRowViewModel: ObservableObject {
     func toggleEnabled() async {
         await parentViewModel?.toggleMacroEnabled(macro)
     }
+
+    func setEnabled(_ enabled: Bool) async {
+        await parentViewModel?.setMacro(macro, enabled: enabled)
+    }
     
     func export() async {
         await parentViewModel?.exportMacro(macro)
@@ -216,6 +226,21 @@ final class MacroRowViewModel: ObservableObject {
     func setHovering(_ hovering: Bool) {
         isHovering = hovering
     }
+
+    private func formatTypingSpeed(perCharacterDelay: TimeInterval) -> String {
+        guard perCharacterDelay.isFinite, perCharacterDelay > 0 else {
+            return "No delay"
+        }
+
+        let charactersPerSecond = 1.0 / perCharacterDelay
+        let formatted = String(format: "%.2f", charactersPerSecond)
+        let compactValue = formatted.hasSuffix("00") ? String(Int(charactersPerSecond)) :
+            formatted.hasSuffix("0") ? String(format: "%.1f", charactersPerSecond) :
+            formatted
+        let unit = compactValue == "1" ? "char/sec" : "chars/sec"
+
+        return "\(compactValue) \(unit)"
+    }
     
     // MARK: - Drag and Drop
     
@@ -224,4 +249,3 @@ final class MacroRowViewModel: ObservableObject {
         return NSItemProvider(contentsOf: url)
     }
 }
-

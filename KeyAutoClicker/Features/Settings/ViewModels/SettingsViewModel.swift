@@ -19,6 +19,7 @@ final class SettingsViewModel: ObservableObject {
     @Published var showResetAlert: Bool = false
     @Published var exportSuccessful: Bool = false
     @Published var importSuccessful: Bool = false
+    @Published private(set) var supportPurchaseState: SupportPurchaseState
     // MARK
     @Published var settings: SettingsStruct {
         didSet {
@@ -38,6 +39,8 @@ final class SettingsViewModel: ObservableObject {
     private let permissionService: PermissionServiceProtocol
     private let notificationService: NotificationServiceProtocol
     private let macroService: MacroServiceProtocol
+    private let macroExecutorService: MacroExecutorServiceProtocol?
+    private let supportPurchaseService: SupportPurchaseServiceProtocol
     
     // MARK: - Callbacks
     
@@ -59,6 +62,8 @@ final class SettingsViewModel: ObservableObject {
         notificationService: NotificationServiceProtocol,
         settingsService: SettingsServiceProtocol,
         macroService: MacroServiceProtocol,
+        macroExecutorService: MacroExecutorServiceProtocol? = nil,
+        supportPurchaseService: SupportPurchaseServiceProtocol,
         macros: [Macro] = []
     ) {
         self.soundService = soundService
@@ -67,8 +72,11 @@ final class SettingsViewModel: ObservableObject {
         self.notificationService = notificationService
         self.settingsService = settingsService
         self.macroService = macroService
+        self.macroExecutorService = macroExecutorService
+        self.supportPurchaseService = supportPurchaseService
         
         self.settings = settingsService.settings
+        self.supportPurchaseState = supportPurchaseService.state
         
         // Sync notification placement to ensure service matches settings
         notificationService.setPlacement(self.settings.notificationPlacement)
@@ -77,6 +85,7 @@ final class SettingsViewModel: ObservableObject {
         self.macros = macros
         
         setupBindings()
+        supportPurchaseService.start()
         Task {
             await checkPermissions()
         }
@@ -109,6 +118,13 @@ final class SettingsViewModel: ObservableObject {
             .receive(on: DispatchQueue.main)
             .sink { [weak self] newMacros in
                 self?.macros = newMacros
+            }
+            .store(in: &cancellables)
+
+        supportPurchaseService.statePublisher
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] state in
+                self?.supportPurchaseState = state
             }
             .store(in: &cancellables)
     }
@@ -193,6 +209,8 @@ final class SettingsViewModel: ObservableObject {
     func resetAllSettings() {
         // Reset UserDefaults via the service
         settingsService.resetToDefaults()
+        notificationService.setPlacement(settingsService.settings.notificationPlacement)
+        notificationService.setCompactMode(settingsService.settings.useCompactNotifications)
         
         // Clear macros via service
         Task {
@@ -285,6 +303,30 @@ final class SettingsViewModel: ObservableObject {
         if let url = URL(string: "https://github.com/hen1227/KeyAutoClicker") {
             NSWorkspace.shared.open(url)
         }
+    }
+
+    func requestAppStoreReview() {
+        AppReviewRequester.requestReview()
+    }
+
+    func prepareSupportModalPresentation() {
+        macroExecutorService?.setExecutionBlocked(true)
+    }
+
+    func finishSupportModalPresentation() {
+        macroExecutorService?.setExecutionBlocked(false)
+    }
+
+    func loadSupportProducts() async {
+        await supportPurchaseService.loadProducts()
+    }
+
+    func purchaseSupport() async {
+        await supportPurchaseService.purchaseSupport()
+    }
+
+    func restoreSupportPurchases() async {
+        await supportPurchaseService.restorePurchases()
     }
 }
 

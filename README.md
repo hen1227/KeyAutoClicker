@@ -2,6 +2,8 @@
 
 <p align="center">
   <img src="KeyAutoClicker/Images/KeyAutoClicker-iOS-Default-1024x1024@1x.png" alt="KeyAutoClicker Icon" width="160" height="160" />
+  <br/>
+  A simple, free, and reliable auto-clicker for macOS.
 </p>
 
 <p align="center">
@@ -11,7 +13,9 @@
   <img alt="License" src="https://img.shields.io/badge/license-CC%20BY--NC%204.0-green" />
 </p>
 
-A simple, free, and reliable auto-clicker for macOS.
+<p align="center">
+  <img src="Marketing/AppStore/promotional/single-image-promo@1586x992.png" alt="KeyAutoClicker promotional preview" width="800" />
+</p>
 
 **KeyAutoClicker** does one thing and does it well: it automates mouse clicks and key presses at whatever speed you need. Whether you want to save your fingers from repetitive clicking or keep an app active in the background, this tool handles it reliably.
 
@@ -20,6 +24,15 @@ It runs quietly in the menu bar and includes smart features like human-like rand
 Get KeyAutoClicker on the **Apple Mac App Store**:  
 https://apps.apple.com/us/app/keyautoclicker/id6447110146?mt=12
 
+## Screenshots
+
+| Main Window | Fast Auto-Clicker |
+| --- | --- |
+| <img src="Marketing/AppStore/screenshots/01-main-window@1440x900.png" alt="KeyAutoClicker main window" /> | <img src="Marketing/AppStore/screenshots/02-fast-autoclicker@1440x900.png" alt="Fast auto-clicker macro setup" /> |
+
+| Type Text Macro | Settings |
+| --- | --- |
+| <img src="Marketing/AppStore/screenshots/03-typetext-macro@1440x900.png" alt="Type text macro setup" /> | <img src="Marketing/AppStore/screenshots/04-settings-macro@1440x900.png" alt="KeyAutoClicker settings" /> |
 
 ## Highlights
 
@@ -46,7 +59,7 @@ https://apps.apple.com/us/app/keyautoclicker/id6447110146?mt=12
 
 ## License
 
-**Copyright © 2025 Henhen1227, LLC.**
+**Copyright © 2026 Henhen1227, LLC.**
 
 Licensed under **CC BY-NC 4.0**.  
 Non-commercial use, modification, and sharing are allowed with attribution.  

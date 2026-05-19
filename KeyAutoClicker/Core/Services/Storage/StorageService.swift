@@ -29,7 +29,7 @@ final class StorageService: StorageServiceProtocol {
     
     func saveMacros(_ macros: [Macro]) async throws {
         let data = try JSONEncoder().encode(macros)
-        try data.write(to: macrosFileURL)
+        try data.write(to: macrosFileURL, options: [.atomic])
     }
     
     func loadMacros() async throws -> [Macro] {

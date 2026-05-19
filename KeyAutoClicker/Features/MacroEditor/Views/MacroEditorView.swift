@@ -47,6 +47,32 @@ struct MacroEditorView: View {
         viewModel.macro.action.base.type == .mouseClick
     }
 
+    private var isTextInput: Bool {
+        viewModel.macro.action.base.type == .textInput
+    }
+
+    // Text input has no per-iteration sound — these are only consulted for
+    // the mouseClick / keyPress paths (the sound column is hidden for textInput).
+    private var iterationSoundLabel: String {
+        switch viewModel.macro.action.base.type {
+        case .mouseClick: return "On Click"
+        case .keyPress:   return "On Press"
+        case .textInput:  return ""
+        }
+    }
+
+    private var iterationSoundIcon: String {
+        switch viewModel.macro.action.base.type {
+        case .mouseClick: return "cursorarrow.click"
+        case .keyPress:   return "keyboard"
+        case .textInput:  return ""
+        }
+    }
+
+    private var typeAccent: Color {
+        Color.accent(for: viewModel.macro.action.base.type)
+    }
+
     private func resignFocus() {
         nameFieldFocused = false
         NSApp.keyWindow?.makeFirstResponder(nil)
@@ -97,12 +123,17 @@ struct MacroEditorView: View {
                             }
                         }
 
-                        HStack(alignment: .top, spacing: 10) {
-                            clickLimitSection
+                        if isTextInput {
                             notificationSection
+                        } else {
+                            HStack(alignment: .top, spacing: 10) {
+                                clickLimitSection
+                                notificationSection
+                            }
+
+                            edgeLimitsSection
                         }
 
-                        edgeLimitsSection
                         soundSection
                     }
                     .opacity(viewModel.macro.isEnabled ? 1.0 : 0.45)
@@ -117,6 +148,9 @@ struct MacroEditorView: View {
         .frame(minWidth: 720, idealWidth: 780, maxWidth: 900,
                minHeight: 600, idealHeight: 780, maxHeight: .infinity)
         .background(Color(NSColor.windowBackgroundColor))
+        .tint(typeAccent)
+        .environment(\.macroAccent, typeAccent)
+        .animation(.easeInOut(duration: 0.2), value: viewModel.macro.action.base.type)
         .onAppear {
             setupEventMonitor()
             if !viewModel.isNew {
@@ -169,6 +203,12 @@ struct MacroEditorView: View {
 
     private var identityHero: some View {
         HStack(alignment: .center, spacing: 16) {
+            EmojiPickerField(
+                emoji: $viewModel.macro.emoji,
+                size: 52,
+                fallbackSystemImage: viewModel.macro.action.base.icon
+            )
+
             VStack(alignment: .leading, spacing: 4) {
                 Text("MACRO")
                     .font(.system(.caption2, design: .rounded).weight(.bold))
@@ -181,7 +221,7 @@ struct MacroEditorView: View {
                     .onSubmit { resignFocus() }
                     .accessibilityIdentifier("Macro Name Field")
                 Rectangle()
-                    .fill(nameFieldFocused ? Color.accentColor : Color.gray.opacity(0.35))
+                    .fill(nameFieldFocused ? typeAccent : Color.gray.opacity(0.35))
                     .frame(height: nameFieldFocused ? 1.5 : 1)
                     .animation(.easeInOut(duration: 0.15), value: nameFieldFocused)
             }
@@ -222,7 +262,7 @@ struct MacroEditorView: View {
                 Text(viewModel.macro.isEnabled ? "ENABLED" : "DISABLED")
                     .font(.system(.caption2, design: .rounded).weight(.bold))
                     .tracking(1.5)
-                    .foregroundStyle(viewModel.macro.isEnabled ? Color.accentColor : .secondary)
+                    .foregroundStyle(viewModel.macro.isEnabled ? typeAccent : .secondary)
                 Toggle("", isOn: $viewModel.macro.isEnabled)
                     .toggleStyle(.switch)
                     .controlSize(.large)
@@ -237,7 +277,7 @@ struct MacroEditorView: View {
         .overlay(
             RoundedRectangle(cornerRadius: 6, style: .continuous)
                 .stroke(viewModel.macro.isEnabled
-                        ? Color.accentColor.opacity(0.4)
+                        ? typeAccent.opacity(0.4)
                         : Color.gray.opacity(0.18),
                         lineWidth: 1)
         )
@@ -431,15 +471,17 @@ struct MacroEditorView: View {
                         testAction: { await viewModel.playStartSound() }
                     )
 
-                    soundColumn(
-                        label: "On Click",
-                        icon: "cursorarrow.click",
-                        selection: $viewModel.macro.soundOnClick,
-                        testAction: { await viewModel.playClickSound() }
-                    )
+                    if !isTextInput {
+                        soundColumn(
+                            label: iterationSoundLabel,
+                            icon: iterationSoundIcon,
+                            selection: $viewModel.macro.soundOnClick,
+                            testAction: { await viewModel.playClickSound() }
+                        )
+                    }
                 }
 
-                if viewModel.macro.soundOnClick != "No Sound" {
+                if !isTextInput && viewModel.macro.soundOnClick != "No Sound" {
                     throttleNotice
                 }
             }
@@ -457,12 +499,12 @@ struct MacroEditorView: View {
             ZStack {
                 Circle()
                     .fill(isActive
-                        ? Color.accentColor.opacity(0.14)
+                        ? typeAccent.opacity(0.14)
                         : Color.gray.opacity(0.12))
                     .frame(width: 26, height: 26)
                 Image(systemName: icon)
                     .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(isActive ? Color.accentColor : Color.secondary)
+                    .foregroundStyle(isActive ? typeAccent : Color.secondary)
             }
 
             Text(label)
@@ -484,7 +526,7 @@ struct MacroEditorView: View {
             } label: {
                 Image(systemName: isActive ? "speaker.wave.2.fill" : "speaker.slash")
                     .font(.system(size: 14, weight: .medium))
-                    .foregroundStyle(isActive ? Color.accentColor : Color.secondary)
+                    .foregroundStyle(isActive ? typeAccent : Color.secondary)
                     .frame(width: 24, height: 24)
             }
             .buttonStyle(.borderless)
@@ -499,8 +541,8 @@ struct MacroEditorView: View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
             Image(systemName: "info.circle.fill")
                 .font(.caption)
-                .foregroundStyle(Color.accentColor.opacity(0.75))
-            Text("Click sounds throttle to ~13/sec at higher CPS so they stay audible.")
+                .foregroundStyle(typeAccent.opacity(0.75))
+            Text("Sounds throttle to ~13/sec at high rates so they stay audible.")
                 .font(.caption2)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -510,7 +552,7 @@ struct MacroEditorView: View {
         .padding(.vertical, 6)
         .background(
             RoundedRectangle(cornerRadius: 4, style: .continuous)
-                .fill(Color.accentColor.opacity(0.07))
+                .fill(typeAccent.opacity(0.07))
         )
     }
 }

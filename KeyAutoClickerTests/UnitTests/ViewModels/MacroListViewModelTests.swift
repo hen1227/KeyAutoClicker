@@ -21,6 +21,7 @@ final class MacroListViewModelTests: XCTestCase {
     var mockPermissionService: MockPermissionService!
     var mockNotificationService: MockNotificationService!
     var mockSoundService: MockSoundService!
+    var mockSupportPurchaseService: MockSupportPurchaseService!
     var mockInputListener: MockInputListener!
     var mockCoordinator: MockAppCoordinator!
     var mockSettingsService: MockSettingsService!
@@ -41,6 +42,7 @@ final class MacroListViewModelTests: XCTestCase {
         mockPermissionService = MockPermissionService()
         mockNotificationService = MockNotificationService()
         mockSoundService = MockSoundService()
+        mockSupportPurchaseService = MockSupportPurchaseService()
         mockInputListener = MockInputListener()
         mockInputListener = MockInputListener()
         mockCoordinator = MockAppCoordinator()
@@ -59,10 +61,12 @@ final class MacroListViewModelTests: XCTestCase {
             mockPermissionService?.reset()
             mockNotificationService?.reset()
             mockSoundService?.reset()
+            mockSupportPurchaseService?.reset()
             mockInputListener?.reset()
             mockInputListener?.reset()
             mockCoordinator?.reset()
             mockSettingsService = nil
+            mockSupportPurchaseService = nil
             
             try await super.tearDown()
         }
@@ -77,8 +81,19 @@ final class MacroListViewModelTests: XCTestCase {
             permissionService: mockPermissionService,
             notificationService: mockNotificationService,
             soundService: mockSoundService,
+            supportPurchaseService: mockSupportPurchaseService,
             inputListener: mockInputListener,
             coordinator: mockCoordinator
+        )
+    }
+
+    private func createRowViewModel(for macro: Macro) -> MacroRowViewModel {
+        MacroRowViewModel(
+            macro: macro,
+            macroService: mockMacroService,
+            executorService: mockExecutorService,
+            notificationService: mockNotificationService,
+            soundService: mockSoundService
         )
     }
     
@@ -95,6 +110,7 @@ final class MacroListViewModelTests: XCTestCase {
         XCTAssertNil(sut.selectedMacroID)
         XCTAssertTrue(sut.activeExecutions.isEmpty)
         XCTAssertFalse(sut.hasAccessibilityPermission)
+        XCTAssertEqual(mockSupportPurchaseService.startCallCount, 1)
         
         // Init bindings fire immediately, calling setupShortcuts once
         XCTAssertEqual(mockInputListener.clearCallCount, 0)
@@ -164,6 +180,49 @@ final class MacroListViewModelTests: XCTestCase {
         wait(for: [expectation], timeout: 1.0)
         XCTAssertTrue(sut.hasAccessibilityPermission)
     }
+
+    func testSupportPurchaseState_SubscribesToSupportPurchaseService() {
+        // Given
+        createSUT()
+        let product = SupportProduct(
+            id: SupportProductIdentifiers.developerTip,
+            displayName: "Support Development",
+            displayDescription: "One-time tip",
+            displayPrice: "$2.99"
+        )
+        let expectation = XCTestExpectation(description: "Support purchase state updated")
+
+        sut.$supportPurchaseState
+            .dropFirst()
+            .sink { state in
+                if state.product == product {
+                    expectation.fulfill()
+                }
+            }
+            .store(in: &cancellables)
+
+        // When
+        mockSupportPurchaseService.state = SupportPurchaseState(product: product)
+
+        // Then
+        wait(for: [expectation], timeout: 1.0)
+        XCTAssertEqual(sut.supportPurchaseState.product, product)
+    }
+
+    func testSupportPurchaseActions_DelegateToSupportPurchaseService() async {
+        // Given
+        createSUT()
+
+        // When
+        await sut.loadSupportProducts()
+        await sut.purchaseSupport()
+        await sut.restoreSupportPurchases()
+
+        // Then
+        XCTAssertEqual(mockSupportPurchaseService.loadProductsCallCount, 1)
+        XCTAssertEqual(mockSupportPurchaseService.purchaseSupportCallCount, 1)
+        XCTAssertEqual(mockSupportPurchaseService.restorePurchasesCallCount, 1)
+    }
     
     // MARK: - Shortcut Setup Tests
     
@@ -201,6 +260,83 @@ final class MacroListViewModelTests: XCTestCase {
         XCTAssertEqual(mockInputListener.registerCallCount, 1) // Only enabled macro
         XCTAssertEqual(mockInputListener.clearCallCount, 3)  // Twice from init (macros+settings), once from .send()
         XCTAssertEqual(mockInputListener.startCallCount, 3)  // Twice from init (macros+settings), once from .send()
+    }
+
+    func testSetupShortcuts_SkipsInvalidMacros() {
+        // Given
+        mockSettingsService.settings.globalStopShortcut = .never
+        createSUT()
+        mockInputListener.reset()
+
+        let invalidMacro = Macro(
+            name: "Unconfigured Key",
+            isEnabled: true,
+            action: AnyMacroAction(KeyPressAction()),
+            shortcut: KeyShortcut(key: "A", modifiers: [], keyCode: 0)
+        )
+
+        // When
+        mockMacroService.macrosSubject.send([invalidMacro])
+
+        // Then
+        XCTAssertEqual(mockInputListener.registerCallCount, 0)
+        XCTAssertTrue(mockInputListener.registeredShortcuts.isEmpty)
+    }
+
+    func testSetupShortcuts_GlobalStopShortcutWinsOverMacroConflict() {
+        // Given
+        let shortcut = KeyShortcut(key: "A", modifiers: [.command], keyCode: 0)
+        mockSettingsService.settings.globalStopShortcut = shortcut
+        createSUT()
+        mockInputListener.reset()
+        let expectation = XCTestExpectation(description: "Macros updated")
+
+        let macro = Macro(
+            name: "Conflicting Macro",
+            isEnabled: true,
+            action: AnyMacroAction(MouseClickAction()),
+            shortcut: shortcut
+        )
+
+        sut.$macros.dropFirst().sink { macros in
+            if macros.count == 1 {
+                expectation.fulfill()
+            }
+        }.store(in: &cancellables)
+
+        // When
+        mockMacroService.macrosSubject.send([macro])
+        wait(for: [expectation], timeout: 1.0)
+
+        // Then
+        XCTAssertEqual(mockInputListener.registeredShortcuts.count, 1)
+        XCTAssertEqual(mockInputListener.registeredShortcuts.first?.shortcut, shortcut)
+    }
+
+    func testSetupShortcuts_DuplicateMacroShortcutsRegisterOnlyFirst() {
+        // Given
+        mockSettingsService.settings.globalStopShortcut = .never
+        createSUT()
+        mockInputListener.reset()
+        let expectation = XCTestExpectation(description: "Macros updated")
+
+        let shortcut = KeyShortcut(key: "A", modifiers: [], keyCode: 0)
+        let macro1 = Macro(name: "First", action: AnyMacroAction(MouseClickAction()), shortcut: shortcut)
+        let macro2 = Macro(name: "Second", action: AnyMacroAction(MouseClickAction()), shortcut: shortcut)
+
+        sut.$macros.dropFirst().sink { macros in
+            if macros.count == 2 {
+                expectation.fulfill()
+            }
+        }.store(in: &cancellables)
+
+        // When
+        mockMacroService.macrosSubject.send([macro1, macro2])
+        wait(for: [expectation], timeout: 1.0)
+
+        // Then
+        XCTAssertEqual(mockInputListener.registerCallCount, 1)
+        XCTAssertEqual(mockInputListener.registeredShortcuts.first?.shortcut, shortcut)
     }
     
     // MARK: - Macro Operations Tests
@@ -253,6 +389,34 @@ final class MacroListViewModelTests: XCTestCase {
         await sut.toggleMacroEnabled(macro)
         
         // Then
+        XCTAssertEqual(mockMacroService.updateMacroCallCount, 1)
+        XCTAssertFalse(mockMacroService.lastUpdatedMacro?.isEnabled ?? true)
+    }
+
+    func testSetMacroEnabled_WhenStateAlreadyMatches_DoesNotUpdateMacro() async {
+        // Given
+        createSUT()
+        let macro = Macro(name: "Already Enabled", isEnabled: true, action: AnyMacroAction(MouseClickAction()))
+
+        // When
+        await sut.setMacro(macro, enabled: true)
+
+        // Then
+        XCTAssertEqual(mockMacroService.updateMacroCallCount, 0)
+    }
+
+    func testSetMacroEnabled_WhenDisablingActiveMacro_StopsBeforeUpdating() async {
+        // Given
+        createSUT()
+        let macro = Macro(name: "Running", isEnabled: true, action: AnyMacroAction(MouseClickAction()))
+        mockExecutorService.activeExecutionsSubject.send([macro.id: true])
+
+        // When
+        await sut.setMacro(macro, enabled: false)
+
+        // Then
+        XCTAssertEqual(mockExecutorService.stopMacroCallCount, 1)
+        XCTAssertEqual(mockExecutorService.lastStoppedMacro?.id, macro.id)
         XCTAssertEqual(mockMacroService.updateMacroCallCount, 1)
         XCTAssertFalse(mockMacroService.lastUpdatedMacro?.isEnabled ?? true)
     }
@@ -349,6 +513,22 @@ final class MacroListViewModelTests: XCTestCase {
         XCTAssertEqual(mockExecutorService.executeMacroCallCount, 1)
         XCTAssertEqual(mockExecutorService.lastExecutedMacro?.id, macro.id)
     }
+
+    func testExecuteMacro_WhenExecutionBlocked_DoesNotExecuteOrRequestPermission() async {
+        // Given
+        createSUT()
+        mockExecutorService.setExecutionBlocked(true)
+        mockPermissionService.reset()
+        let macro = Macro(name: "Blocked", action: AnyMacroAction(MouseClickAction()))
+
+        // When
+        await sut.executeMacro(macro)
+
+        // Then
+        XCTAssertEqual(mockExecutorService.executeMacroCallCount, 0)
+        XCTAssertEqual(mockPermissionService.requestPermissionCallCount, 0)
+        XCTAssertEqual(mockPermissionService.refreshPermissionStatusCallCount, 0)
+    }
     
     func testExecuteMacro_WithoutPermission_RequestsPermission() async {
         // Given
@@ -409,6 +589,24 @@ final class MacroListViewModelTests: XCTestCase {
         
         // Then
         XCTAssertEqual(mockExecutorService.stopAllMacrosCallCount, 1)
+    }
+
+    func testSupportModalPresentationStopsAndBlocksExecutionUntilDismissed() {
+        // Given
+        createSUT()
+
+        // When
+        sut.prepareSupportModalPresentation()
+
+        // Then
+        XCTAssertTrue(mockExecutorService.isExecutionBlocked)
+        XCTAssertEqual(mockExecutorService.stopAllMacrosCallCount, 1)
+
+        // When
+        sut.finishSupportModalPresentation()
+
+        // Then
+        XCTAssertFalse(mockExecutorService.isExecutionBlocked)
     }
     
     // MARK: - Import/Export Tests
@@ -547,6 +745,45 @@ final class MacroListViewModelTests: XCTestCase {
         }
     }
     
+    // MARK: - Row View Model Timing Tests
+
+    func testRowTimingText_ForClickMacro_UsesCPS() {
+        // Given
+        let macro = Macro(
+            name: "Click",
+            action: AnyMacroAction(MouseClickAction()),
+            delay: 100
+        )
+        let rowViewModel = createRowViewModel(for: macro)
+
+        // Then
+        XCTAssertEqual(rowViewModel.timingText, "10 CPS")
+    }
+
+    func testRowTimingText_ForTextInputMacro_UsesCharactersPerSecond() {
+        // Given
+        let macro = Macro(
+            name: "Type",
+            action: AnyMacroAction(TextInputAction(text: "hello", perCharacterDelay: 0.005))
+        )
+        let rowViewModel = createRowViewModel(for: macro)
+
+        // Then
+        XCTAssertEqual(rowViewModel.timingText, "200 chars/sec")
+    }
+
+    func testRowTimingText_ForTextInputMacroWithZeroDelay_ShowsNoDelay() {
+        // Given
+        let macro = Macro(
+            name: "Type",
+            action: AnyMacroAction(TextInputAction(text: "hello", perCharacterDelay: 0))
+        )
+        let rowViewModel = createRowViewModel(for: macro)
+
+        // Then
+        XCTAssertEqual(rowViewModel.timingText, "No delay")
+    }
+
     // MARK: - Computed Properties Tests
     
     func testMacroCount() {

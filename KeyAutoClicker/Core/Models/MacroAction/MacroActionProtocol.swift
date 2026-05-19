@@ -19,13 +19,14 @@ protocol MacroAction: Identifiable, Codable {
 enum MacroActionType: String, Codable {
     case mouseClick
     case keyPress
+    case textInput
 
     // MARK: Additional Actions for future versions
 //    case sequence
 //    case mouseMove
 //    case mouseDrag
 //    case scroll
-//    case modifierFlags 
+//    case modifierFlags
 }
 
 extension MacroAction {
@@ -35,6 +36,8 @@ extension MacroAction {
             return "cursorarrow.click"
         case .keyPress:
             return "keyboard"
+        case .textInput:
+            return "text.cursor"
 
     // MARK: Additional Actions for future versions
 //        case .sequence:

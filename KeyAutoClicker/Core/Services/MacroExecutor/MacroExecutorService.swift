@@ -16,6 +16,7 @@ final class MacroExecutorService: ObservableObject, MacroExecutorServiceProtocol
     // MARK: - Published State
     
     @Published private(set) var activeExecutions: [UUID: Bool] = [:]
+    private(set) var isExecutionBlocked = false
     
     var activeExecutionsPublisher: AnyPublisher<[UUID: Bool], Never> {
         $activeExecutions.eraseToAnyPublisher()
@@ -72,10 +73,24 @@ final class MacroExecutorService: ObservableObject, MacroExecutorServiceProtocol
     
     @discardableResult // So your UI code doesn't need to use the return value
     func executeMacro(_ macro: Macro) async -> Task<Void, Never>? {
+        guard !isExecutionBlocked else {
+            return nil
+        }
+
         // Toggle if already running
         if isActive(macro) {
             stopMacro(macro)
             return nil // We stopped a task, didn't start one
+        }
+
+        guard macro.isEnabled else {
+            showInvalidMacroNotification(for: macro, reason: "This macro is disabled.")
+            return nil
+        }
+
+        guard macro.isValid else {
+            showInvalidMacroNotification(for: macro, reason: "Finish configuring this macro before running it.")
+            return nil
         }
         
         // Check permissions
@@ -99,7 +114,7 @@ final class MacroExecutorService: ObservableObject, MacroExecutorServiceProtocol
             guard let self = self else { return }
             
             // Initial delay
-            let initialDelayNanos = UInt64(macro.delay * 1_000_000)
+            let initialDelayNanos = await self.nanoseconds(fromMilliseconds: macro.delay)
             try? await self.delayer.sleep(nanoseconds: initialDelayNanos)
             
             // Check if still active after delay
@@ -170,6 +185,14 @@ final class MacroExecutorService: ObservableObject, MacroExecutorServiceProtocol
     func isActive(_ macro: Macro) -> Bool {
         activeExecutions[macro.id] == true
     }
+
+    func setExecutionBlocked(_ blocked: Bool) {
+        isExecutionBlocked = blocked
+
+        if blocked {
+            stopAllMacros()
+        }
+    }
     
     // MARK: - Private Execution Methods
     
@@ -213,6 +236,9 @@ final class MacroExecutorService: ObservableObject, MacroExecutorServiceProtocol
 
             // Execute one iteration
             await executeIteration(macro: macro)
+            guard isActive(macro), !Task.isCancelled else {
+                break
+            }
 
             iterationCount += 1
 
@@ -223,7 +249,7 @@ final class MacroExecutorService: ObservableObject, MacroExecutorServiceProtocol
                     randomize: macro.randomDelay,
                     range: macro.randomDelayRange
                 )
-                let periodNanos = UInt64(periodMs * 1_000_000)
+                let periodNanos = nanoseconds(fromMilliseconds: periodMs)
                 nextFireTime &+= periodNanos
 
                 let nowNanos = clock.now()
@@ -263,10 +289,14 @@ final class MacroExecutorService: ObservableObject, MacroExecutorServiceProtocol
     }
     
     private func executeIteration(macro: Macro) async {
-        // Play click sound
-        await soundService.playSound(named: macro.soundOnClick)
-        
-        // Execute the action
+        // Text input deliberately has no per-action sound — typing fast enough
+        // for the audio to be useful starves the audio engine, and a single
+        // bleep before a long string isn't meaningful. Start/stop sounds still
+        // apply via the outer execution lifecycle.
+        if macro.action.base.type != .textInput {
+            await soundService.playSound(named: macro.soundOnClick)
+        }
+
         await executeAction(macro.action)
     }
     
@@ -278,6 +308,16 @@ final class MacroExecutorService: ObservableObject, MacroExecutorServiceProtocol
         }
         return delay
     }
+
+    private func nanoseconds(fromMilliseconds milliseconds: Double) -> UInt64 {
+        guard milliseconds.isFinite, milliseconds > 0 else { return 0 }
+
+        let nanos = milliseconds * 1_000_000
+        if nanos >= Double(UInt64.max) {
+            return UInt64.max
+        }
+        return UInt64(nanos)
+    }
     
     // MARK: - Action Execution
     
@@ -287,6 +327,8 @@ final class MacroExecutorService: ObservableObject, MacroExecutorServiceProtocol
             await executeMouseClickAction(action.base as! MouseClickAction)
         case .keyPress:
             await executeKeyPressAction(action.base as! KeyPressAction)
+        case .textInput:
+            await executeTextInputAction(action.base as! TextInputAction)
         }
     }
     
@@ -439,6 +481,8 @@ final class MacroExecutorService: ObservableObject, MacroExecutorServiceProtocol
     
     private func executeKeyPressAction(_ action: KeyPressAction) async {
         let shortcut = action.simulatedKey
+        guard !shortcut.isNever else { return }
+
         let modifiers = action.modifierFlags ?? shortcut.modifiers
         let flags = buildEventFlags(from: modifiers)
         
@@ -460,16 +504,66 @@ final class MacroExecutorService: ObservableObject, MacroExecutorServiceProtocol
     private func buildEventFlags(from modifiers: NSEvent.ModifierFlags) -> CGEventFlags {
             // Start with the currently held-down system keys
             var flags = modifierMonitor.currentFlags
-            
+
             // Add the modifiers from the macro action itself
             if modifiers.contains(.command) { flags.insert(.maskCommand) }
             if modifiers.contains(.option) { flags.insert(.maskAlternate) }
             if modifiers.contains(.control) { flags.insert(.maskControl) }
             if modifiers.contains(.shift) { flags.insert(.maskShift) }
-            
+
             return flags
         }
-    
+
+    // MARK: - Text Input
+
+    /// Virtual key codes for characters that target apps expect to receive as
+    /// real key events (Return creates a newline, Tab moves focus, etc.) rather
+    /// than as a literal unicode character — `CGEventKeyboardSetUnicodeString`
+    /// of "\n" inserts the LF code point in some text fields but doesn't trigger
+    /// newline behavior in others.
+    private static let returnKeyCode: CGKeyCode = 36
+    private static let tabKeyCode: CGKeyCode = 48
+
+    private func executeTextInputAction(_ action: TextInputAction) async {
+        guard !action.text.isEmpty else { return }
+
+        // Text input always injects with zero modifiers. `keyboardSetUnicodeString`
+        // delivers as text content and ignores the flag mask anyway, so honoring
+        // currently-held modifiers would (a) do nothing observable and (b) only
+        // hurt the Return/Tab key paths where flags *are* honored — typing a
+        // newline while ⌘ is held would fire ⌘-Return in the target app.
+        let flags: CGEventFlags = []
+        let delayNanos = nanoseconds(fromMilliseconds: action.perCharacterDelay * 1000)
+
+        var currentIndex = action.text.startIndex
+        while currentIndex < action.text.endIndex {
+            if Task.isCancelled { return }
+
+            let character = action.text[currentIndex]
+            switch character {
+            case "\n":
+                eventService.postKeyDown(virtualKey: Self.returnKeyCode, flags: flags)
+                eventService.postKeyUp(virtualKey: Self.returnKeyCode, flags: flags)
+            case "\t":
+                eventService.postKeyDown(virtualKey: Self.tabKeyCode, flags: flags)
+                eventService.postKeyUp(virtualKey: Self.tabKeyCode, flags: flags)
+            default:
+                eventService.postUnicodeString(String(character), flags: flags)
+            }
+
+            currentIndex = action.text.index(after: currentIndex)
+            guard currentIndex < action.text.endIndex else {
+                return
+            }
+
+            if delayNanos > 0 {
+                try? await delayer.sleep(nanoseconds: delayNanos)
+            } else {
+                await delayer.yieldExecution()
+            }
+        }
+    }
+
     // MARK: - Notification Management
     
     private func showStartNotification(for macro: Macro) {
@@ -485,7 +579,7 @@ final class MacroExecutorService: ObservableObject, MacroExecutorServiceProtocol
                 duration: 1.5,
                 id: macro.id
             )
-            
+
         case .whileRunning:
             notificationService.showPopup(
                 title: macro.name,
@@ -530,6 +624,21 @@ final class MacroExecutorService: ObservableObject, MacroExecutorServiceProtocol
             id: UUID()
         )
     }
+
+    private func showInvalidMacroNotification(for macro: Macro, reason: String) {
+        let displayName = macro.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            ? "macro"
+            : macro.name
+
+        notificationService.showPopup(
+            title: "Can't Run \(displayName)",
+            subtitle: reason,
+            metadata: NotificationMetadata(icon: "exclamationmark.triangle.fill"),
+            style: .warning,
+            duration: 2.0,
+            id: UUID()
+        )
+    }
     
     private func buildNotificationMetadata(for macro: Macro) -> NotificationMetadata {
         let stopKey = settingsService.settings.globalStopKey
@@ -538,7 +647,8 @@ final class MacroExecutorService: ObservableObject, MacroExecutorServiceProtocol
             cps: formatCPS(delayMS: macro.delay),
             keybind: macro.keyShortcut.displayString,
             stopKeybind: stopKey,
-            icon: macro.action.base.icon
+            icon: macro.action.base.icon,
+            emoji: macro.emoji.isEmpty ? nil : macro.emoji
         )
     }
 }

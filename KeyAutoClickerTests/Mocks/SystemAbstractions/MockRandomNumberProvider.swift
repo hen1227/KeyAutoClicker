@@ -17,7 +17,7 @@ class MockRandomNumberProvider: RandomNumberProvider {
         }
         let value = randomValues[currentIndex % randomValues.count]
         currentIndex += 1
-        return range.lowerBound + (value * (range.upperBound - range.lowerBound))
+        return min(max(value, range.lowerBound), range.upperBound)
     }
     
     func reset() {

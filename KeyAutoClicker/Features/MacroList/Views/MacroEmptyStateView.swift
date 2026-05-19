@@ -45,6 +45,7 @@ private enum Tier {
 struct MacroEmptyStateView: View {
     let onCreateAutoClicker: () -> Void
     let onCreateAutoKeyPress: () -> Void
+    let onCreateTextInput: () -> Void
     let onImport: () -> Void
 
     var body: some View {
@@ -202,6 +203,13 @@ struct MacroEmptyStateView: View {
                 subtitle: "Press keys repeatedly",
                 color: .purple,
                 action: onCreateAutoKeyPress
+            )
+            QuickStartRow(
+                icon: "text.cursor",
+                title: "Type Text",
+                subtitle: "Type a block of text on trigger",
+                color: .orange,
+                action: onCreateTextInput
             )
             QuickStartRow(
                 icon: "square.and.arrow.down",

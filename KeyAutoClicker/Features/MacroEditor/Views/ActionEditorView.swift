@@ -15,10 +15,13 @@ struct ActionEditorView: View {
             switch viewModel.macro.action.base.type {
             case .mouseClick:
                 MouseClickEditorView(viewModel: viewModel)
-                
+
             case .keyPress:
                 KeyPressEditorView(viewModel: viewModel)
-                    
+
+            case .textInput:
+                TextInputEditorView(viewModel: viewModel)
+
                 // MARK: Other potential actions for future updates
 //            case .sequence:
 //                Text("Sequence settings not yet implemented")

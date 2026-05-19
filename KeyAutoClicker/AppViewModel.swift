@@ -20,6 +20,7 @@ final class AppViewModel: ObservableObject {
     let permissionService: PermissionServiceProtocol
     let notificationService: NotificationServiceProtocol
     let settingsService: SettingsService
+    let supportPurchaseService: SupportPurchaseServiceProtocol
     let macroExecutorService: MacroExecutorServiceProtocol
     let macroService: MacroService
     
@@ -41,6 +42,11 @@ final class AppViewModel: ObservableObject {
         
         self.storageService = StorageService()
         self.notificationService = NotificationService()
+#if DEBUG
+        self.supportPurchaseService = DisabledSupportPurchaseService()
+#else
+        self.supportPurchaseService = SupportPurchaseService()
+#endif
         
         self.soundService = SoundService(settingsService: self.settingsService)
         self.permissionService = PermissionService(notificationService: self.notificationService)
@@ -57,6 +63,7 @@ final class AppViewModel: ObservableObject {
         )
         
         setupBindings()
+        supportPurchaseService.start()
         checkInitialPermissions()
     }
     

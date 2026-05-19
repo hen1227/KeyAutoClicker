@@ -9,13 +9,16 @@ import SwiftUI
 
 struct SettingsView: View {
     @StateObject private var viewModel: SettingsViewModel
+    @State private var isShowingSupportModal = false
 
     init(soundService: SoundServiceProtocol,
          storageService: StorageServiceProtocol,
          permissionService: PermissionServiceProtocol,
          notificationService: NotificationServiceProtocol,
          settingsService: SettingsServiceProtocol,
-         macroService: MacroServiceProtocol) {
+         macroService: MacroServiceProtocol,
+         macroExecutorService: MacroExecutorServiceProtocol? = nil,
+         supportPurchaseService: SupportPurchaseServiceProtocol) {
 
         _viewModel = StateObject(wrappedValue: SettingsViewModel(
             soundService: soundService,
@@ -23,7 +26,9 @@ struct SettingsView: View {
             permissionService: permissionService,
             notificationService: notificationService,
             settingsService: settingsService,
-            macroService: macroService
+            macroService: macroService,
+            macroExecutorService: macroExecutorService,
+            supportPurchaseService: supportPurchaseService
         ))
     }
 
@@ -38,18 +43,38 @@ struct SettingsView: View {
                         .frame(width: 64, height: 64)
 
                     VStack(spacing: 4) {
-                        Text("KeyAutoClicker")
-                            .font(.headline)
+                        HStack(spacing: 8) {
+                            Text("KeyAutoClicker")
+                                .font(.headline)
+
+                            if viewModel.supportPurchaseState.isSupporter {
+                                SupporterBadge(compact: true)
+                            }
+                        }
 
                         Text(viewModel.appVersion)
                             .font(.subheadline)
                             .foregroundColor(.secondary)
                     }
 
-                    Button("View on GitHub") {
-                        viewModel.openGitHubRepo()
+                    HStack(spacing: 10) {
+                        Button {
+                            viewModel.prepareSupportModalPresentation()
+                            isShowingSupportModal = true
+                        } label: {
+                            Label(
+                                viewModel.supportPurchaseState.isSupporter ? "Supported" : "Support",
+                                systemImage: viewModel.supportPurchaseState.isSupporter ? "heart.fill" : "heart"
+                            )
+                        }
+                        .controlSize(.large)
+                        .buttonStyle(.borderedProminent)
+
+                        Button("View on GitHub") {
+                            viewModel.openGitHubRepo()
+                        }
+                        .buttonStyle(.link)
                     }
-                    .buttonStyle(.link)
                 }
                 .padding(.top, 12)
 
@@ -117,7 +142,7 @@ struct SettingsView: View {
                         RoundedRectangle(cornerRadius: 10)
                             .stroke(Color(nsColor: .separatorColor), lineWidth: 1)
                     )
-                    Text("Note: The Global Stop Key works even when the app is in the background, but only if Accessibility permissions are granted.")
+                    Text("Note: The Global Stop Key works even when the app is in the background, but only if system permissions are granted.")
                         .font(.caption)
                         .foregroundColor(.secondary)
                 }
@@ -252,7 +277,7 @@ struct SettingsView: View {
                                 .foregroundColor(viewModel.hasAccessibilityPermission ? .green : .yellow)
 
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(viewModel.hasAccessibilityPermission ? "Accessibility Access Granted" : "Accessibility Access Required")
+                                Text(viewModel.hasAccessibilityPermission ? "System Access Granted" : "System Access Required")
                                     .font(.headline)
                                 Text(viewModel.hasAccessibilityPermission ? "KeyAutoClicker can control your computer." : "Required for clicking and typing.")
                                     .font(.caption)
@@ -305,7 +330,7 @@ struct SettingsView: View {
                     Text("Made with ❤️ by Henry Abrahamsen")
                         .font(.caption)
                         .foregroundColor(.secondary)
-                    Text("© 2025 Henhen1227, LLC")
+                    Text("© 2026 Henhen1227, LLC")
                         .font(.caption)
                         .foregroundColor(.secondary)
                 }
@@ -315,6 +340,29 @@ struct SettingsView: View {
         }
         .frame(width: 550, height: 600)
         .background(Color(nsColor: .windowBackgroundColor)) // Ensure background for scroll view
+        .sheet(isPresented: $isShowingSupportModal, onDismiss: {
+            viewModel.finishSupportModalPresentation()
+        }) {
+            SupportDeveloperModal(
+                state: viewModel.supportPurchaseState,
+                onPurchaseSupport: {
+                    Task {
+                        await viewModel.purchaseSupport()
+                    }
+                },
+                onRestorePurchases: {
+                    Task {
+                        await viewModel.restoreSupportPurchases()
+                    }
+                },
+                onLeaveReview: {
+                    viewModel.requestAppStoreReview()
+                }
+            )
+            .task {
+                await viewModel.loadSupportProducts()
+            }
+        }
         .alert("Reset All Settings?", isPresented: $viewModel.showResetAlert) {
             Button("Cancel", role: .cancel) { }
             Button("Reset", role: .destructive) {

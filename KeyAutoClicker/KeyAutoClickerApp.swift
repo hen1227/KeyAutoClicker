@@ -27,7 +27,8 @@ struct KeyAutoClickerApp: App {
                 permissionService: appViewModel.permissionService,
                 notificationService: appViewModel.notificationService,
                 soundService: appViewModel.soundService,
-                settingsService: appViewModel.settingsService
+                settingsService: appViewModel.settingsService,
+                supportPurchaseService: appViewModel.supportPurchaseService
             )
                 .tabItem {
                     Label("Macros", systemImage: "list.bullet")
@@ -68,7 +69,9 @@ struct KeyAutoClickerApp: App {
                          permissionService: appViewModel.permissionService,
                          notificationService: appViewModel.notificationService,
                          settingsService: appViewModel.settingsService,
-                         macroService: appViewModel.macroService)
+                         macroService: appViewModel.macroService,
+                         macroExecutorService: appViewModel.macroExecutorService,
+                         supportPurchaseService: appViewModel.supportPurchaseService)
         }
     }
     

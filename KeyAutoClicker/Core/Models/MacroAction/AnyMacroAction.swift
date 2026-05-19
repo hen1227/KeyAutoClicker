@@ -27,6 +27,9 @@ struct AnyMacroAction: Codable {
         case .keyPress:
             try container.encode("keyPress", forKey: .type)
             try container.encode(base as! KeyPressAction, forKey: .data)
+        case .textInput:
+            try container.encode("textInput", forKey: .type)
+            try container.encode(base as! TextInputAction, forKey: .data)
 //        case .sequence:
 //            try container.encode("sequence", forKey: .type)
 //            try container.encode(base as! SequenceAction, forKey: .data)
@@ -54,6 +57,8 @@ struct AnyMacroAction: Codable {
             base = try container.decode(MouseClickAction.self, forKey: .data)
         case "keyPress":
             base = try container.decode(KeyPressAction.self, forKey: .data)
+        case "textInput":
+            base = try container.decode(TextInputAction.self, forKey: .data)
 //        case "sequence":
 //            base = try container.decode(SequenceAction.self, forKey: .data)
 //        case "mouseMove":
@@ -83,6 +88,9 @@ extension AnyMacroAction: Equatable {
             return l == r
         case .keyPress:
             guard let l = lhs.base as? KeyPressAction, let r = rhs.base as? KeyPressAction else { return false }
+            return l == r
+        case .textInput:
+            guard let l = lhs.base as? TextInputAction, let r = rhs.base as? TextInputAction else { return false }
             return l == r
         }
     }

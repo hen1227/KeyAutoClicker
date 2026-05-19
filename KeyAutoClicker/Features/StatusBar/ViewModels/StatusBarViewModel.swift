@@ -12,7 +12,7 @@ final class StatusBarViewModel: ObservableObject {
     // MARK: - Services
     
     private let macroExecutorService: MacroExecutorServiceProtocol
-    private let macroService: MacroService
+    private let macroService: MacroServiceProtocol
     private let appCoordinator: AppCoordinatorProtocol
     
     // MARK: - Callbacks (REMOVED)
@@ -25,7 +25,7 @@ final class StatusBarViewModel: ObservableObject {
     
     init(
         macroExecutorService: MacroExecutorServiceProtocol,
-        macroService: MacroService,
+        macroService: MacroServiceProtocol,
         appCoordinator: AppCoordinatorProtocol
     ) {
         self.macroExecutorService = macroExecutorService
@@ -49,7 +49,9 @@ final class StatusBarViewModel: ObservableObject {
         // Monitor macro list from the single source of truth
         macroService.macrosPublisher
             .receive(on: DispatchQueue.main)
-            .assign(to: \.macros, on: self)
+            .sink { [weak self] macros in
+                self?.macros = macros
+            }
             .store(in: &cancellables)
     }
     

@@ -105,7 +105,6 @@ final class MacroService: ObservableObject, MacroServiceProtocol {
             macros = importedMacros
         } else {
             var macrosToAppend: [Macro] = []
-            let existingIDs = Set(macros.map { $0.id })
             
             for var macro in importedMacros {
                 // Always generate a new ID to treat imported macros as completely new
@@ -145,7 +144,7 @@ final class MacroService: ObservableObject, MacroServiceProtocol {
     /// - Parameter url: The destination URL.
     func exportAllMacros(to url: URL) async throws {
         let data = try JSONEncoder().encode(macros)
-        try data.write(to: url)
+        try data.write(to: url, options: [.atomic])
     }
     
     /// Duplicates an existing macro, appending "Copy" to its name.

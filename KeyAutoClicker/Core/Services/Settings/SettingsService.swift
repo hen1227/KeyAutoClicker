@@ -40,6 +40,7 @@ final class SettingsService: SettingsServiceProtocol {
     
     // A single method to update and save settings
     func updateSettings(_ newSettings: SettingsStruct) {
+        let previousSettings = self.settings
         self.settings = newSettings
         
         // Save to UserDefaults
@@ -48,6 +49,14 @@ final class SettingsService: SettingsServiceProtocol {
             self.userDefaults.set(data, forKey: settingsKey)
         } catch {
             Logger.settingsService.error("Failed to save settings: \(error, privacy: .public)")
+        }
+
+        if previousSettings.showInDock != newSettings.showInDock {
+            configureActivationPolicy(showInDock: newSettings.showInDock)
+        }
+
+        if previousSettings.startWithSystem != newSettings.startWithSystem {
+            configureLaunchAtLogin(newSettings.startWithSystem)
         }
     }
     
@@ -90,7 +99,6 @@ final class SettingsService: SettingsServiceProtocol {
         var newSettings = self.settings
         newSettings.startWithSystem = startWithSystem
         updateSettings(newSettings)
-        configureLaunchAtLogin(startWithSystem)
     }
     
     
@@ -137,7 +145,6 @@ final class SettingsService: SettingsServiceProtocol {
         var newSettings = self.settings
         newSettings.showInDock = showInDock
         updateSettings(newSettings)
-        configureActivationPolicy(showInDock: showInDock)
     }
     
     func set(keepRunningOnClose: Bool) {

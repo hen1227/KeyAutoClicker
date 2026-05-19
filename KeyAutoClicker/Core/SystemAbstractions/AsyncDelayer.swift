@@ -9,6 +9,9 @@
 protocol AsyncDelayer {
     /// Suspends the current task for at least the given duration.
     func sleep(nanoseconds: UInt64) async throws
+
+    /// Cooperatively suspends without adding wall-clock delay.
+    func yieldExecution() async
 }
 
 
@@ -16,5 +19,9 @@ protocol AsyncDelayer {
 struct SystemAsyncDelayer: AsyncDelayer {
     func sleep(nanoseconds: UInt64) async throws {
         try await Task.sleep(nanoseconds: nanoseconds)
+    }
+
+    func yieldExecution() async {
+        await Task.yield()
     }
 }

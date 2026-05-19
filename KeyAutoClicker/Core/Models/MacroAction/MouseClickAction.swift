@@ -178,20 +178,23 @@ struct MouseClickAction: MacroAction, Equatable, Codable, Identifiable {
     
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        id = try container.decode(UUID.self, forKey: .id)
-        name = try container.decode(String.self, forKey: .name)
-        clickType = try container.decode(ClickType.self, forKey: .clickType)
-        clickCount = try container.decode(Int.self, forKey: .clickCount)
-        moveMouse = try container.decode(Bool.self, forKey: .moveMouse)
+        id = try container.decodeIfPresent(UUID.self, forKey: .id) ?? UUID()
+        name = try container.decodeIfPresent(String.self, forKey: .name) ?? "Mouse Click"
+        clickType = try container.decodeIfPresent(ClickType.self, forKey: .clickType) ?? .left
+        clickCount = try container.decodeIfPresent(Int.self, forKey: .clickCount) ?? 1
+        moveMouse = try container.decodeIfPresent(Bool.self, forKey: .moveMouse) ?? false
         
         // Decode moveRange properly
-        if let rangeData = try? container.decode([Double].self, forKey: .moveRange), rangeData.count == 2 {
+        if let rangeData = try? container.decode([Double].self, forKey: .moveRange),
+           rangeData.count == 2,
+           rangeData[0].isFinite, rangeData[1].isFinite,
+           rangeData[0] <= rangeData[1] {
             moveRange = rangeData[0]...rangeData[1]
         } else {
             moveRange = -5...5
         }
         
-        flipY = try container.decode(Bool.self, forKey: .flipY)
+        flipY = try container.decodeIfPresent(Bool.self, forKey: .flipY) ?? false
         exactPosition = try container.decodeIfPresent(CGPoint.self, forKey: .exactPosition)
         isPartialClick = try container.decodeIfPresent(Bool.self, forKey: .isPartialClick) ?? false
         isMouseUpOnly = try container.decodeIfPresent(Bool.self, forKey: .isMouseUpOnly) ?? false

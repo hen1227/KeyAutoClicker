@@ -19,12 +19,15 @@ final class MockMacroExecutorService: MacroExecutorServiceProtocol {
     var activeExecutionsPublisher: AnyPublisher<[UUID: Bool], Never> {
         activeExecutionsSubject.eraseToAnyPublisher()
     }
+
+    private(set) var isExecutionBlocked = false
     
     // MARK: - Test Spy Properties
     
     var executeMacroCallCount = 0
     var stopMacroCallCount = 0
     var stopAllMacrosCallCount = 0
+    var setExecutionBlockedCallCount = 0
     
     var lastExecutedMacro: Macro?
     var lastStoppedMacro: Macro?
@@ -36,6 +39,10 @@ final class MockMacroExecutorService: MacroExecutorServiceProtocol {
     
     @discardableResult
     func executeMacro(_ macro: Macro) async -> Task<Void, Never>? {
+        guard !isExecutionBlocked else {
+            return nil
+        }
+
         executeMacroCallCount += 1
         lastExecutedMacro = macro
         
@@ -64,6 +71,15 @@ final class MockMacroExecutorService: MacroExecutorServiceProtocol {
         // Reads from the subject's value to mirror the real service's logic
         return activeExecutionsSubject.value[macro.id] == true
     }
+
+    func setExecutionBlocked(_ blocked: Bool) {
+        setExecutionBlockedCallCount += 1
+        isExecutionBlocked = blocked
+
+        if blocked {
+            stopAllMacros()
+        }
+    }
     
     // MARK: - Test Helper
     
@@ -73,8 +89,10 @@ final class MockMacroExecutorService: MacroExecutorServiceProtocol {
         executeMacroCallCount = 0
         stopMacroCallCount = 0
         stopAllMacrosCallCount = 0
+        setExecutionBlockedCallCount = 0
         lastExecutedMacro = nil
         lastStoppedMacro = nil
         executeMacroReturnValue = Task {}
+        isExecutionBlocked = false
     }
 }

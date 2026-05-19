@@ -293,6 +293,24 @@ final class MacroEditorViewModelTests: XCTestCase {
         XCTAssertTrue(completeCalled)
         XCTAssertEqual(receivedMacro?.name, "Modified")
     }
+
+    func testSave_FinishesInvalidTimingBeforeCompletion() async {
+        // Given
+        var receivedMacro: Macro?
+        createSUT(macro: testMacro, isNew: true) { macro in
+            receivedMacro = macro
+        }
+        sut.updateDelay("-5")
+
+        // When
+        await sut.save()
+
+        // Then
+        XCTAssertEqual(receivedMacro?.delay, 1000.0 / 30.0)
+        XCTAssertEqual(sut.cpsInput, "30.00")
+        XCTAssertFalse(sut.isEditingTiming)
+        XCTAssertTrue(receivedMacro?.isValid ?? false)
+    }
     
     // MARK: - Mouse Click Action Tests
     

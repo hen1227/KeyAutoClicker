@@ -13,6 +13,8 @@ import SwiftUI
 struct EdgeLimitsGrid: View {
     @Binding var limits: EdgeLimits
 
+    @Environment(\.macroAccent) private var accent
+
     private let cornerSize: CGFloat = 18
     private let edgeThickness: CGFloat = 12
     private let totalSize = CGSize(width: 130, height: 86)
@@ -58,7 +60,7 @@ struct EdgeLimitsGrid: View {
         }) {
             ZStack {
                 RoundedRectangle(cornerRadius: 3)
-                    .fill(enabled ? Color.accentColor.opacity(0.85) : Color.gray.opacity(0.18))
+                    .fill(enabled ? accent.opacity(0.85) : Color.gray.opacity(0.18))
                 Text(label)
                     .font(.system(size: 8, weight: .bold))
                     .foregroundColor(enabled ? .white : .secondary)

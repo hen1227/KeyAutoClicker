@@ -9,17 +9,26 @@ import Foundation
 @testable import KeyAutoClicker
 
 /// A mock delayer that gives tests deterministic control over time.
-/// Tests can reliably wait for sleeps to be requested, then resume them.
+/// Tests can reliably wait for sleeps or cooperative yields, then resume them.
 actor MockAsyncDelayer: AsyncDelayer {
     
     /// Stores the nanosecond values of all requested sleeps, in order.
     private(set) var sleepCalls: [UInt64] = []
+
+    /// Number of cooperative yields requested.
+    private(set) var yieldCallCount = 0
     
     /// A queue of continuations from tasks that are "sleeping".
     private(set) var continuations: [CheckedContinuation<Void, Error>] = []
+
+    /// A queue of continuations from tasks that are cooperatively yielding.
+    private(set) var yieldContinuations: [CheckedContinuation<Void, Never>] = []
     
     /// Continuations from tests waiting for a certain number of sleeps.
     private var sleepWaiters: [(count: Int, continuation: CheckedContinuation<Void, Never>)] = []
+
+    /// Continuations from tests waiting for a certain number of yields.
+    private var yieldWaiters: [(count: Int, continuation: CheckedContinuation<Void, Never>)] = []
     
     /// Called by the service under test. Pauses the task until resumed.
     func sleep(nanoseconds: UInt64) async throws {
@@ -34,12 +43,35 @@ actor MockAsyncDelayer: AsyncDelayer {
             continuations.append(continuation)
         }
     }
+
+    /// Called by the service under test. Pauses until resumed so tests can
+    /// observe and act on cooperative cancellation points deterministically.
+    func yieldExecution() async {
+        yieldCallCount += 1
+        let currentCount = yieldCallCount
+
+        notifyYieldWaiters(yieldCount: currentCount)
+
+        await withCheckedContinuation { continuation in
+            yieldContinuations.append(continuation)
+        }
+    }
     
     private func notifyWaiters(sleepCount: Int) {
         // Iterate in reverse so we can safely remove while iterating
         for index in sleepWaiters.indices.reversed() {
             if sleepCount >= sleepWaiters[index].count {
                 let waiter = sleepWaiters.remove(at: index)
+                waiter.continuation.resume()
+            }
+        }
+    }
+
+    private func notifyYieldWaiters(yieldCount: Int) {
+        // Iterate in reverse so we can safely remove while iterating
+        for index in yieldWaiters.indices.reversed() {
+            if yieldCount >= yieldWaiters[index].count {
+                let waiter = yieldWaiters.remove(at: index)
                 waiter.continuation.resume()
             }
         }
@@ -63,6 +95,22 @@ actor MockAsyncDelayer: AsyncDelayer {
         let targetCount = sleepCalls.count + 1
         await waitForSleeps(count: targetCount)
     }
+
+    /// Waits until at least `count` cooperative yields have been requested.
+    func waitForYields(count: Int) async {
+        if yieldCallCount >= count {
+            return
+        }
+        await withCheckedContinuation { continuation in
+            yieldWaiters.append((count: count, continuation: continuation))
+        }
+    }
+
+    /// Waits for a single new cooperative yield to be requested.
+    func waitForNextYield() async {
+        let targetCount = yieldCallCount + 1
+        await waitForYields(count: targetCount)
+    }
     
     /// Resumes the oldest sleeping task. Returns true if a task was resumed.
     @discardableResult
@@ -81,6 +129,23 @@ actor MockAsyncDelayer: AsyncDelayer {
         await waitForNextSleep()
         resumeNextSleep()
     }
+
+    /// Resumes the oldest cooperatively yielding task.
+    @discardableResult
+    func resumeNextYield() -> Bool {
+        guard !yieldContinuations.isEmpty else {
+            return false
+        }
+        let continuation = yieldContinuations.removeFirst()
+        continuation.resume()
+        return true
+    }
+
+    /// Waits for a cooperative yield to be requested, then resumes it.
+    func waitAndResumeNextYield() async {
+        await waitForNextYield()
+        resumeNextYield()
+    }
     
     /// Resumes all currently sleeping tasks.
     func resumeAllSleeps() {
@@ -88,19 +153,36 @@ actor MockAsyncDelayer: AsyncDelayer {
         continuations.removeAll()
         all.forEach { $0.resume() }
     }
+
+    /// Resumes all currently yielding tasks.
+    func resumeAllYields() {
+        let all = yieldContinuations
+        yieldContinuations.removeAll()
+        all.forEach { $0.resume() }
+    }
     
     /// Resets all state. Call in setUp/tearDown.
     func reset() {
         sleepCalls.removeAll()
+        yieldCallCount = 0
         
         // Cancel all sleeping tasks
         let allContinuations = continuations
         continuations.removeAll()
         allContinuations.forEach { $0.resume(throwing: CancellationError()) }
+
+        // Resume all cooperative yields
+        let allYieldContinuations = yieldContinuations
+        yieldContinuations.removeAll()
+        allYieldContinuations.forEach { $0.resume() }
         
         // Resume any test waiters
         let allWaiters = sleepWaiters
         sleepWaiters.removeAll()
         allWaiters.forEach { $0.continuation.resume() }
+
+        let allYieldWaiters = yieldWaiters
+        yieldWaiters.removeAll()
+        allYieldWaiters.forEach { $0.continuation.resume() }
     }
 }

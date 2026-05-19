@@ -5,13 +5,12 @@
 //  Created by Henry Abrahamsen on 5/18/25.
 //
 
-import Testing
+import XCTest
 @testable import KeyAutoClicker
 
-struct KeyAutoClickerTests {
+final class KeyAutoClickerSmokeTests: XCTestCase {
 
-    @Test func example() async throws {
-        // Write your test here and use APIs like `#expect(...)` to check expected conditions.
+    func testTestTargetLoads() {
+        XCTAssertEqual(Macro.defaultMacro().name, "New Macro")
     }
-
 }

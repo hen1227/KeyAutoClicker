@@ -14,7 +14,12 @@ struct Macro: Identifiable, Codable, Equatable {
     var id = UUID()
     var name: String = "Untitled Macro"
     var isEnabled: Bool = true
-    
+
+    /// Optional user-chosen emoji used as the macro's icon and prepended to its
+    /// notifications. Empty string means "no emoji" — the UI falls back to the
+    /// action's SF Symbol tile.
+    var emoji: String = ""
+
     // Action type
     var action: AnyMacroAction
     
@@ -63,6 +68,13 @@ struct Macro: Identifiable, Codable, Equatable {
         }
         return action.description
     }
+
+    /// Name with the user-chosen emoji prepended (separated by a space) when
+    /// one is set. Use this for any user-facing label that should reflect the
+    /// emoji — list rows, notifications, status bar entries, etc.
+    var displayName: String {
+        emoji.isEmpty ? name : "\(emoji) \(name)"
+    }
     
     // MARK: - Initialization
     
@@ -70,6 +82,7 @@ struct Macro: Identifiable, Codable, Equatable {
         id: UUID = UUID(),
         name: String = "New Macro",
         isEnabled: Bool = true,
+        emoji: String = "",
         action: AnyMacroAction,
         shortcut: KeyShortcut = .never,
         delay: Double = 100,
@@ -84,6 +97,7 @@ struct Macro: Identifiable, Codable, Equatable {
         self.id = id
         self.name = name
         self.isEnabled = isEnabled
+        self.emoji = emoji
         self.action = action
         self.keyShortcut = shortcut
         self.delay = delay
@@ -141,6 +155,7 @@ struct Macro: Identifiable, Codable, Equatable {
         case id
         case name
         case isEnabled
+        case emoji
         case action
         case keyShortcut
         case delay
@@ -160,13 +175,26 @@ struct Macro: Identifiable, Codable, Equatable {
         id = try container.decode(UUID.self, forKey: .id)
         name = try container.decode(String.self, forKey: .name)
         isEnabled = try container.decode(Bool.self, forKey: .isEnabled)
+        emoji = try container.decodeIfPresent(String.self, forKey: .emoji) ?? ""
         action = try container.decode(AnyMacroAction.self, forKey: .action)
         keyShortcut = try container.decodeIfPresent(KeyShortcut.self, forKey: .keyShortcut) ?? .never
         delay = try container.decode(Double.self, forKey: .delay)
         randomDelay = try container.decodeIfPresent(Bool.self, forKey: .randomDelay) ?? false
         randomDelayRangeLowerBound = try container.decodeIfPresent(Double.self, forKey: .randomDelayRangeLowerBound) ?? 0.9
         randomDelayRangeUpperBound = try container.decodeIfPresent(Double.self, forKey: .randomDelayRangeUpperBound) ?? 1.1
+        if !randomDelayRangeLowerBound.isFinite ||
+            !randomDelayRangeUpperBound.isFinite ||
+            randomDelayRangeLowerBound <= 0 ||
+            randomDelayRangeUpperBound < randomDelayRangeLowerBound {
+            randomDelayRangeLowerBound = 0.9
+            randomDelayRangeUpperBound = 1.1
+        }
         repeatCount = try container.decodeIfPresent(Int.self, forKey: .repeatCount) ?? 20
+        // Text input is single-shot — the editor hides the repeat control for
+        // text macros, so clamp on decode to keep imported/old data consistent.
+        if action.base is TextInputAction {
+            repeatCount = 1
+        }
         soundOnClick = try container.decodeIfPresent(String.self, forKey: .soundOnClick) ?? "No Sound"
         soundOnStart = try container.decodeIfPresent(String.self, forKey: .soundOnStart) ?? "No Sound"
         notificationPersistence = try container.decodeIfPresent(NotificationPersistence.self, forKey: .notificationPersistence) ?? .whileRunning
@@ -179,6 +207,7 @@ struct Macro: Identifiable, Codable, Equatable {
         try container.encode(id, forKey: .id)
         try container.encode(name, forKey: .name)
         try container.encode(isEnabled, forKey: .isEnabled)
+        try container.encode(emoji, forKey: .emoji)
         try container.encode(action, forKey: .action)
         try container.encode(keyShortcut, forKey: .keyShortcut)
         try container.encode(delay, forKey: .delay)
@@ -206,23 +235,63 @@ extension Macro {
     
     /// Validates if the macro is properly configured
     var isValid: Bool {
+        // Check if name is not empty
+        if self.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return false
+        }
+
+        // Check if delay is usable by the executor
+        if !self.delay.isFinite || self.delay < 1 {
+            return false
+        }
+
+        if self.repeatCount != -1 && self.repeatCount < 1 {
+            return false
+        }
+
+        if randomDelay {
+            if !randomDelayRangeLowerBound.isFinite ||
+                !randomDelayRangeUpperBound.isFinite ||
+                randomDelayRangeLowerBound <= 0 ||
+                randomDelayRangeUpperBound < randomDelayRangeLowerBound {
+                return false
+            }
+        }
+
         // Check if action is valid
         if self.action.base.type == .keyPress,
            let keyPressAction = self.action.base as? KeyPressAction,
            keyPressAction.simulatedKey.isNever {
             return false
         }
-        
-        // Check if delay is reasonable (at least 1ms)
-        if self.delay < 1 {
+
+        if self.action.base.type == .mouseClick,
+           let mouseClickAction = self.action.base as? MouseClickAction,
+           mouseClickAction.clickCount < 1 {
             return false
         }
-        
-        // Check if name is not empty
-        if self.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+
+        if self.action.base.type == .mouseClick,
+           !(self.action.base is MouseClickAction) {
             return false
         }
-        
+
+        if self.action.base.type == .keyPress,
+           !(self.action.base is KeyPressAction) {
+            return false
+        }
+
+        if self.action.base.type == .textInput,
+           let textInputAction = self.action.base as? TextInputAction,
+           textInputAction.text.isEmpty {
+            return false
+        }
+
+        if self.action.base.type == .textInput,
+           !(self.action.base is TextInputAction) {
+            return false
+        }
+
         return true
     }
     
@@ -252,4 +321,3 @@ extension Macro {
         return summary.joined(separator: " • ")
     }
 }
-

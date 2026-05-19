@@ -16,12 +16,19 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     private var popoverController: NSPopover!
     private var statusBarHostingController: NSHostingController<StatusBarView>?
     private var cancellables = Set<AnyCancellable>()
+    private var hasFinishedLaunching = false
     
     // Services to be injected
     var macroExecutorService: MacroExecutorServiceProtocol?
     var macroService: MacroService?
     var appCoordinator: AppCoordinatorProtocol?
-    var permissionService: PermissionServiceProtocol?
+    var permissionService: PermissionServiceProtocol? {
+        didSet {
+            if hasFinishedLaunching {
+                checkInitialPermissions()
+            }
+        }
+    }
     var settingsService: SettingsServiceProtocol? {
         didSet {
             setupSettingsBindings()
@@ -32,6 +39,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     
     func applicationDidFinishLaunching(_ notification: Notification) {
         setupStatusBar()
+        hasFinishedLaunching = true
         checkInitialPermissions()
         
         if CommandLine.arguments.contains("--uitesting-show-main-window") {
@@ -147,9 +155,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     @MainActor
     private func showPermissionAlert() async {
         let alert = NSAlert()
-        alert.messageText = "Accessibility Permissions Required"
+        alert.messageText = "System Permissions Required"
         alert.informativeText = """
-            KeyAutoClicker needs accessibility permissions to monitor and control keyboard and mouse events.
+            KeyAutoClicker requires system access to perform custom clicking and typing actions.
             
             You'll be prompted to grant permission in System Settings.
             """

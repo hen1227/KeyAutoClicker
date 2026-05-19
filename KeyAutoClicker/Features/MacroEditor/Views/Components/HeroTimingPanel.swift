@@ -14,6 +14,8 @@ struct HeroTimingPanel: View {
     @Binding var cpsText: String
     let onCommit: () -> Void
 
+    @Environment(\.macroAccent) private var accent
+
     var body: some View {
         HStack(spacing: 0) {
             field(
@@ -39,11 +41,11 @@ struct HeroTimingPanel: View {
         .padding(.horizontal, 16)
         .background(
             RoundedRectangle(cornerRadius: 6, style: .continuous)
-                .fill(Color.accentColor.opacity(0.06))
+                .fill(accent.opacity(0.06))
         )
         .overlay(
             RoundedRectangle(cornerRadius: 6, style: .continuous)
-                .stroke(Color.accentColor.opacity(0.45), lineWidth: 1)
+                .stroke(accent.opacity(0.45), lineWidth: 1)
         )
     }
 
@@ -57,7 +59,7 @@ struct HeroTimingPanel: View {
             Text(label)
                 .font(.system(.caption, design: .rounded).weight(.bold))
                 .tracking(2)
-                .foregroundStyle(Color.accentColor)
+                .foregroundStyle(accent)
 
             TextField("", text: text)
                 .textFieldStyle(.plain)
@@ -68,7 +70,7 @@ struct HeroTimingPanel: View {
                 .accessibilityIdentifier(accessibilityIdentifier ?? "")
 
             Rectangle()
-                .fill(Color.accentColor.opacity(0.5))
+                .fill(accent.opacity(0.5))
                 .frame(width: 100, height: 1)
 
             Text(unit)

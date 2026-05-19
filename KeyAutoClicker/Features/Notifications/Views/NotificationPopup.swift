@@ -14,8 +14,12 @@ struct NotificationPopupView: View {
     
     var body: some View {
         HStack(alignment: .center, spacing: 12) {
-            // Icon
-            if let icon = data.metadata?.icon {
+            // Icon — user-chosen emoji takes precedence over the action's SF Symbol
+            if let emoji = data.metadata?.emoji, !emoji.isEmpty {
+                Text(emoji)
+                    .font(.system(size: isCompact ? 20 : 28))
+                    .frame(width: isCompact ? 24 : 32, height: isCompact ? 24 : 32)
+            } else if let icon = data.metadata?.icon {
                 Image(systemName: icon)
                     .font(.system(size: isCompact ? 16 : 24))
                     .frame(width: isCompact ? 20 : 32, height: isCompact ? 20 : 32)

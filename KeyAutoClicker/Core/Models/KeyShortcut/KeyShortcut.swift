@@ -81,8 +81,63 @@ struct KeyShortcut: Equatable, Hashable, Codable {
         if isNever { return "No Action" }
         if key.isEmpty { return "Select Value" }
         
-        return modifiersToString() + key.capitalized
+        let keyString = displayKeyString()
+        
+        return modifiersToString() + keyString
     }
+    
+    private func displayKeyString() -> String {
+        if let specialKeyString = Self.specialKeyDisplayStrings[key] {
+            return specialKeyString
+        }
+        
+        if let keyCodeString = Self.specialKeyCodeDisplayStrings[keyCode] {
+            return keyCodeString
+        }
+                
+        if key.count == 1, key.rangeOfCharacter(from: .letters) != nil {
+            return key.uppercased()
+        }
+        
+        return key.capitalized
+    }
+    
+    private static let specialKeyDisplayStrings: [String: String] = [
+        "\t": "[Tab]",
+        "\n": "[Enter]",
+        "\r": "[Return]",
+        "\u{F700}": "↑",
+        "\u{F701}": "↓",
+        "\u{F702}": "←",
+        "\u{F703}": "→",
+        " ": "[Space]",
+        "\u{0008}": "[Backspace]",
+        "\u{007F}": "[Delete]",
+        "\u{F728}": "[Delete]",
+        "\u{F729}": "[Home]",
+        "\u{F72B}": "[End]",
+        "\u{F72C}": "[Page Up]",
+        "\u{F72D}": "[Page Down]",
+        "\u{F739}": "[Clear]"
+    ]
+    
+    private static let specialKeyCodeDisplayStrings: [UInt16: String] = [
+        36: "[Return]",
+        48: "[Tab]",
+        49: "[Space]",
+        51: "[Delete]",
+        71: "[Clear]",
+        76: "[Enter]",
+        117: "[Delete]",
+        115: "[Home]",
+        119: "[End]",
+        116: "[Page Up]",
+        121: "[Page Down]",
+        123: "←",
+        124: "→",
+        125: "↓",
+        126: "↑"
+    ]
     
     private func modifiersToString() -> String {
         var symbols: [String] = []
@@ -136,4 +191,3 @@ struct KeyShortcut: Equatable, Hashable, Codable {
         self.modifiers = NSEvent.ModifierFlags(rawValue: modRaw)
     }
 }
-

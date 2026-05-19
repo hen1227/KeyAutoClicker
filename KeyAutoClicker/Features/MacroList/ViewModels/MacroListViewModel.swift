@@ -27,6 +27,7 @@ final class MacroListViewModel: ObservableObject {
     @Published var showingEditor = false
     @Published var isDropTargeted = false
     @Published var showErrorAlert = false
+    @Published private(set) var supportPurchaseState: SupportPurchaseState
     
     // MARK: - Services
     
@@ -39,6 +40,7 @@ final class MacroListViewModel: ObservableObject {
     let executorService: MacroExecutorServiceProtocol
     let notificationService: NotificationServiceProtocol
     let soundService: SoundServiceProtocol
+    let supportPurchaseService: SupportPurchaseServiceProtocol
     
     private let inputListener: InputListenerProtocol
     private let coordinator: AppCoordinatorProtocol
@@ -73,6 +75,7 @@ final class MacroListViewModel: ObservableObject {
         permissionService: PermissionServiceProtocol,
         notificationService: NotificationServiceProtocol,
         soundService: SoundServiceProtocol,
+        supportPurchaseService: SupportPurchaseServiceProtocol,
         inputListener: InputListenerProtocol,
         coordinator: AppCoordinatorProtocol
     ) {
@@ -83,10 +86,13 @@ final class MacroListViewModel: ObservableObject {
         self.permissionService = permissionService
         self.notificationService = notificationService
         self.soundService = soundService
+        self.supportPurchaseService = supportPurchaseService
         self.inputListener = inputListener
         self.coordinator = coordinator
+        self.supportPurchaseState = supportPurchaseService.state
         
         setupBindings()
+        supportPurchaseService.start()
     }
     
     // MARK: - Setup
@@ -124,7 +130,9 @@ final class MacroListViewModel: ObservableObject {
         // Handle error message changes
         $errorMessage
             .map { $0 != nil }
-            .assign(to: \.showErrorAlert, on: self)
+            .sink { [weak self] hasError in
+                self?.showErrorAlert = hasError
+            }
             .store(in: &cancellables)
         
         // Handle selection changes
@@ -145,23 +153,19 @@ final class MacroListViewModel: ObservableObject {
                 self?.objectWillChange.send() // Trigger UI update since computed property depends on settings
             }
             .store(in: &cancellables)
+
+        supportPurchaseService.statePublisher
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] state in
+                self?.supportPurchaseState = state
+            }
+            .store(in: &cancellables)
     }
     
     func setupShortcuts() {
         inputListener.clear()
-        
-        for macro in macros where macro.isEnabled {
-            let shortcut = macro.keyShortcut
-            if !shortcut.isNever {
-                inputListener.register(shortcut: shortcut) { [weak self] in
-                    Task { @MainActor [weak self] in
-                        await self?.executeMacro(macro)
-                    }
-                }
-            }
-        }
-        
-        // Register Global Stop Shortcut
+
+        // Register Global Stop Shortcut first so it wins over macro shortcuts.
         let stopShortcut = settingsService.settings.effectiveGlobalStopShortcut
         if !stopShortcut.isNever {
             inputListener.register(shortcut: stopShortcut) { [weak self] in
@@ -170,7 +174,21 @@ final class MacroListViewModel: ObservableObject {
                 }
             }
         }
-        
+
+        var registeredMacroShortcuts = Set<KeyShortcut>()
+        for macro in macros where macro.isEnabled && macro.isValid {
+            let shortcut = macro.keyShortcut
+            guard !shortcut.isNever else { continue }
+            guard shortcut != stopShortcut else { continue }
+            guard registeredMacroShortcuts.insert(shortcut).inserted else { continue }
+
+            inputListener.register(shortcut: shortcut) { [weak self] in
+                Task { @MainActor [weak self] in
+                    await self?.executeMacro(macro)
+                }
+            }
+        }
+
         inputListener.start()
     }
     
@@ -206,8 +224,19 @@ final class MacroListViewModel: ObservableObject {
     }
     
     func toggleMacroEnabled(_ macro: Macro) async {
+        await setMacro(macro, enabled: !macro.isEnabled)
+    }
+
+    func setMacro(_ macro: Macro, enabled: Bool) async {
+        guard macro.isEnabled != enabled else { return }
+
         var updatedMacro = macro
-        updatedMacro.isEnabled.toggle()
+        updatedMacro.isEnabled = enabled
+
+        if !enabled, isActive(macro) {
+            stopMacro(macro)
+        }
+
         await macroService.updateMacro(updatedMacro)
     }
     
@@ -254,6 +283,14 @@ final class MacroListViewModel: ObservableObject {
                 name: "Auto Key Press",
                 action: AnyMacroAction(KeyPressAction())
             )
+        case .textInput:
+            var macro = Macro(
+                name: "Type Text",
+                action: AnyMacroAction(TextInputAction())
+            )
+            // Text input is single-shot — typing the body 20× isn't useful.
+            macro.repeatCount = 1
+            newMacro = macro
         }
         
         openEditSheet(for: newMacro)
@@ -262,6 +299,10 @@ final class MacroListViewModel: ObservableObject {
     // MARK: - Execution
     
     func executeMacro(_ macro: Macro) async {
+        guard !executorService.isExecutionBlocked else {
+            return
+        }
+
         // First check cached permission
         if !hasAccessibilityPermission {
             // If no cached permission, do a fresh check
@@ -295,6 +336,26 @@ final class MacroListViewModel: ObservableObject {
     
     func stopAllMacros() {
         executorService.stopAllMacros()
+    }
+
+    func prepareSupportModalPresentation() {
+        executorService.setExecutionBlocked(true)
+    }
+
+    func finishSupportModalPresentation() {
+        executorService.setExecutionBlocked(false)
+    }
+
+    func loadSupportProducts() async {
+        await supportPurchaseService.loadProducts()
+    }
+
+    func purchaseSupport() async {
+        await supportPurchaseService.purchaseSupport()
+    }
+
+    func restoreSupportPurchases() async {
+        await supportPurchaseService.restorePurchases()
     }
     
     func isActive(_ macro: Macro) -> Bool {
@@ -433,6 +494,5 @@ final class MacroListViewModel: ObservableObject {
 enum QuickMacroType {
     case autoClicker
     case autoKeyPress
+    case textInput
 }
-
-

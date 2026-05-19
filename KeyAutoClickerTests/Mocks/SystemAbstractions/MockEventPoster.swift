@@ -23,11 +23,17 @@ class MockEventPoster: EventPosterProtocol {
         let flags: CGEventFlags
         let isDown: Bool
     }
-    
+
+    struct UnicodeEvent {
+        let string: String
+        let flags: CGEventFlags
+    }
+
     private(set) var mouseDownEvents: [MouseEvent] = []
     private(set) var mouseUpEvents: [MouseEvent] = []
     private(set) var keyDownEvents: [KeyEvent] = []
     private(set) var keyUpEvents: [KeyEvent] = []
+    private(set) var unicodeEvents: [UnicodeEvent] = []
     
     func postMouseDown(at position: CGPoint, button: CGMouseButton, eventType: CGEventType, clickState: Int, flags: CGEventFlags) {
         mouseDownEvents.append(MouseEvent(position: position, button: button, eventType: eventType, clickState: clickState, flags: flags))
@@ -44,11 +50,16 @@ class MockEventPoster: EventPosterProtocol {
     func postKeyUp(virtualKey: CGKeyCode, flags: CGEventFlags) {
         keyUpEvents.append(KeyEvent(virtualKey: virtualKey, flags: flags, isDown: false))
     }
-    
+
+    func postUnicodeString(_ string: String, flags: CGEventFlags) {
+        unicodeEvents.append(UnicodeEvent(string: string, flags: flags))
+    }
+
     func reset() {
         mouseDownEvents = []
         mouseUpEvents = []
         keyDownEvents = []
         keyUpEvents = []
+        unicodeEvents = []
     }
 }

@@ -82,6 +82,28 @@ final class MacroCodableTests: XCTestCase {
         return try JSONSerialization.data(withJSONObject: dict)
     }
 
+    private func encodingWithActionData(_ macro: Macro, data actionData: [String: Any]) throws -> Data {
+        let data = try encode(macro)
+        guard var dict = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+              var action = dict["action"] as? [String: Any] else {
+            XCTFail("Could not parse encoded macro action as dictionary")
+            return data
+        }
+        action["data"] = actionData
+        dict["action"] = action
+        return try JSONSerialization.data(withJSONObject: dict)
+    }
+
+    private func encodingWithTopLevelFields(_ macro: Macro, fields: [String: Any]) throws -> Data {
+        let data = try encode(macro)
+        guard var dict = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            XCTFail("Could not parse encoded macro as dictionary")
+            return data
+        }
+        fields.forEach { dict[$0.key] = $0.value }
+        return try JSONSerialization.data(withJSONObject: dict)
+    }
+
     func testDecode_legacyMacroJSONWithoutEdgeLimits_usesDefault() throws {
         // Simulate a macro saved by a pre-edge-limits build by stripping the
         // edgeLimits key from the encoded JSON.
@@ -92,6 +114,48 @@ final class MacroCodableTests: XCTestCase {
 
         XCTAssertEqual(decoded.edgeLimits, .default)
         XCTAssertFalse(decoded.edgeLimits.isEnabled)
+    }
+
+    // MARK: - Emoji
+
+    func testEncodeDecode_preservesEmoji() throws {
+        var macro = Macro(name: "Pizza Macro", action: AnyMacroAction(MouseClickAction()))
+        macro.emoji = "🍕"
+
+        let data = try encode(macro)
+        let decoded = try decode(data)
+
+        XCTAssertEqual(decoded.emoji, "🍕")
+    }
+
+    func testEncodeDecode_preservesMultiCodepointEmoji() throws {
+        // Family / ZWJ emoji are multiple Unicode scalars but a single grapheme.
+        var macro = Macro(name: "Family", action: AnyMacroAction(MouseClickAction()))
+        macro.emoji = "👨‍👩‍👧"
+
+        let data = try encode(macro)
+        let decoded = try decode(data)
+
+        XCTAssertEqual(decoded.emoji, "👨‍👩‍👧")
+    }
+
+    func testDecode_legacyMacroJSONWithoutEmoji_defaultsToEmpty() throws {
+        // Simulate a macro saved before the emoji field existed.
+        var macro = Macro(name: "Legacy", action: AnyMacroAction(MouseClickAction()))
+        macro.emoji = "🚀"
+        let legacyData = try encodingWithKeysRemoved(macro, removing: ["emoji"])
+
+        let decoded = try decode(legacyData)
+
+        XCTAssertEqual(decoded.emoji, "")
+    }
+
+    func testDisplayName_includesEmojiPrefix_whenSet() {
+        var macro = Macro(name: "Click", action: AnyMacroAction(MouseClickAction()))
+        XCTAssertEqual(macro.displayName, "Click")
+
+        macro.emoji = "⚡️"
+        XCTAssertEqual(macro.displayName, "⚡️ Click")
     }
 
     func testDecode_partialEdgeLimitsJSON_fillsMissingFieldsWithDefaults() throws {
@@ -116,5 +180,49 @@ final class MacroCodableTests: XCTestCase {
         XCTAssertTrue(decoded.edgeLimits.bottomLeft)
         XCTAssertTrue(decoded.edgeLimits.bottom)
         XCTAssertTrue(decoded.edgeLimits.bottomRight)
+    }
+
+    func testDecode_invalidRandomDelayRange_fallsBackToDefaultRange() throws {
+        var macro = Macro(name: "Bad Range", action: AnyMacroAction(MouseClickAction()))
+        macro.randomDelay = true
+        macro.randomDelayRange = 0.5...1.5
+        let data = try encodingWithTopLevelFields(
+            macro,
+            fields: [
+                "randomDelayRangeLowerBound": 2.0,
+                "randomDelayRangeUpperBound": 1.0
+            ]
+        )
+
+        let decoded = try decode(data)
+
+        XCTAssertEqual(decoded.randomDelayRange, 0.9...1.1)
+        XCTAssertTrue(decoded.isValid)
+    }
+
+    func testDecode_partialMouseClickActionJSON_fillsMissingFieldsWithDefaults() throws {
+        let macro = Macro(name: "Partial Click", action: AnyMacroAction(MouseClickAction()))
+        let partialData = try encodingWithActionData(macro, data: ["clickCount": 2])
+
+        let decoded = try decode(partialData)
+
+        let action = try XCTUnwrap(decoded.action.base as? MouseClickAction)
+        XCTAssertEqual(action.clickCount, 2)
+        XCTAssertEqual(action.clickType, .left)
+        XCTAssertFalse(action.moveMouse)
+        XCTAssertEqual(action.moveRange, -5...5)
+        XCTAssertFalse(action.flipY)
+    }
+
+    func testDecode_partialKeyPressActionJSON_fillsMissingFieldsWithDefaults() throws {
+        let macro = Macro(name: "Partial Key", action: AnyMacroAction(KeyPressAction()))
+        let partialData = try encodingWithActionData(macro, data: [:])
+
+        let decoded = try decode(partialData)
+
+        let action = try XCTUnwrap(decoded.action.base as? KeyPressAction)
+        XCTAssertTrue(action.keyShortcut.isNever)
+        XCTAssertTrue(action.simulatedKey.isNever)
+        XCTAssertEqual(action.name, "Key Press")
     }
 }

@@ -26,14 +26,14 @@ class MacroExecutorServiceTests: XCTestCase {
     var mockRandomProvider: MockRandomNumberProvider!
     var mockModifierMonitor: MockModifierFlagMonitor!
     var mockClock: MockMonotonicClock!
-    
+
     var cancellables: Set<AnyCancellable>!
-    
+
     // MARK: - Setup & Teardown
-    
+
     override func setUp() async throws {
         try await super.setUp()
-        
+
         mockNotificationService = MockNotificationService()
         mockSoundService = MockSoundService()
         mockSettingsService = MockSettingsService()
@@ -62,7 +62,9 @@ class MacroExecutorServiceTests: XCTestCase {
     private func createTestMacro(
         id: UUID = UUID(),
         name: String = "Test Macro",
+        emoji: String = "",
         action: AnyMacroAction? = nil,
+        isEnabled: Bool = true,
         delay: Double = 100,
         repeatCount: Int = 1,
         randomDelay: Bool = false,
@@ -78,7 +80,8 @@ class MacroExecutorServiceTests: XCTestCase {
         return Macro(
             id: id,
             name: name,
-            isEnabled: true,
+            isEnabled: isEnabled,
+            emoji: emoji,
             action: action ?? defaultAction,
             shortcut: keyShortcut,
             delay: delay,
@@ -100,6 +103,12 @@ class MacroExecutorServiceTests: XCTestCase {
             left: true, right: true,
             bottomLeft: true, bottom: true, bottomRight: true
         )
+    }
+
+    private func resumeTextInputYields(count: Int) async {
+        for _ in 0..<count {
+            await mockDelayer.waitAndResumeNextYield()
+        }
     }
     
     // MARK: - Execution Start Tests
@@ -133,6 +142,24 @@ class MacroExecutorServiceTests: XCTestCase {
         XCTAssertEqual(mockNotificationService.showPopupCallCount, 2) // Start + Stop
         XCTAssertEqual(mockSoundService.playSoundCallCount, 2) // Start + 1 click
     }
+
+    func testExecuteMacro_WhenExecutionBlocked_DoesNotStartOrCheckPermission() async {
+        // Given
+        mockPermissionService.hasAccessibilityPermissionSubject.send(true)
+        let sut = createService()
+        let macro = createTestMacro()
+        sut.setExecutionBlocked(true)
+        await mockPermissionService.reset()
+
+        // When
+        let executionTask = await sut.executeMacro(macro)
+
+        // Then
+        XCTAssertNil(executionTask)
+        XCTAssertFalse(sut.isActive(macro))
+        XCTAssertEqual(mockPermissionService.hasAccessibilityPermissionAsyncCallCount, 0)
+        XCTAssertTrue(mockEventPoster.mouseDownEvents.isEmpty)
+    }
     
     func testExecuteMacro_WithoutPermission_RequestsPermission() async {
         // Given
@@ -150,6 +177,62 @@ class MacroExecutorServiceTests: XCTestCase {
         let sleepCount = await mockDelayer.sleepCalls.count
         XCTAssertEqual(sleepCount, 0)
         XCTAssertNil(executionTask)
+    }
+
+    func testExecuteMacro_DisabledMacro_DoesNotStartOrRequestPermission() async {
+        // Given
+        let sut = createService()
+        let macro = createTestMacro(isEnabled: false)
+
+        // When
+        let executionTask = await sut.executeMacro(macro)
+
+        // Then
+        XCTAssertNil(executionTask)
+        XCTAssertFalse(sut.isActive(macro))
+        XCTAssertEqual(mockPermissionService.hasAccessibilityPermissionAsyncCallCount, 0)
+        XCTAssertEqual(mockSoundService.playSoundCallCount, 0)
+        XCTAssertEqual(mockEventPoster.mouseDownEvents.count, 0)
+        XCTAssertEqual(mockNotificationService.showPopupCallCount, 1)
+        XCTAssertEqual(mockNotificationService.lastShownNotification?.title, "Can't Run Test Macro")
+    }
+
+    func testExecuteMacro_UnconfiguredKeyPress_DoesNotPostKeyCodeZero() async {
+        // Given
+        let sut = createService()
+        let action = KeyPressAction()
+        let macro = createTestMacro(action: AnyMacroAction(action))
+
+        // When
+        let executionTask = await sut.executeMacro(macro)
+
+        // Then
+        XCTAssertNil(executionTask)
+        XCTAssertFalse(macro.isValid)
+        XCTAssertEqual(mockPermissionService.hasAccessibilityPermissionAsyncCallCount, 0)
+        XCTAssertEqual(mockEventPoster.keyDownEvents.count, 0)
+        XCTAssertEqual(mockEventPoster.keyUpEvents.count, 0)
+        XCTAssertEqual(mockNotificationService.showPopupCallCount, 1)
+        XCTAssertEqual(mockNotificationService.lastShownNotification?.subtitle, "Finish configuring this macro before running it.")
+    }
+
+    func testExecuteMacro_InvalidDelay_DoesNotStartOrSleep() async {
+        // Given
+        let sut = createService()
+        let macro = createTestMacro(delay: 0)
+
+        // When
+        let executionTask = await sut.executeMacro(macro)
+
+        // Then
+        XCTAssertNil(executionTask)
+        XCTAssertFalse(macro.isValid)
+        XCTAssertFalse(sut.isActive(macro))
+        XCTAssertEqual(mockPermissionService.hasAccessibilityPermissionAsyncCallCount, 0)
+        XCTAssertEqual(mockSoundService.playSoundCallCount, 0)
+
+        let sleepCount = await mockDelayer.sleepCalls.count
+        XCTAssertEqual(sleepCount, 0)
     }
     
     // MARK: - Stop Tests
@@ -187,6 +270,70 @@ class MacroExecutorServiceTests: XCTestCase {
         XCTAssertEqual(finalContinuationsCount, 0)
     }
     
+    // MARK: - Emoji in notifications
+
+    /// Emoji is carried in `metadata.emoji` so the popup view can render it in
+    /// the icon slot. The title stays as the bare macro name to avoid the
+    /// emoji appearing twice.
+    func testNotification_StartAndStop_CarryEmojiInMetadata_WhenSet() async {
+        mockPermissionService.hasAccessibilityPermissionSubject.send(true)
+        let sut = createService()
+        let macro = createTestMacro(
+            name: "Rocket Click",
+            emoji: "🚀",
+            notificationPersistence: .startAndEnd
+        )
+
+        let executionTask = await sut.executeMacro(macro)
+        await mockDelayer.waitForSleeps(count: 1)
+
+        XCTAssertEqual(mockNotificationService.lastShownNotification?.title, "Started Rocket Click")
+        XCTAssertEqual(mockNotificationService.lastShownNotification?.metadata?.emoji, "🚀")
+
+        await mockDelayer.resumeNextSleep()
+        await executionTask?.value
+        XCTAssertEqual(mockNotificationService.lastShownNotification?.title, "Stopped Rocket Click")
+        XCTAssertEqual(mockNotificationService.lastShownNotification?.metadata?.emoji, "🚀")
+    }
+
+    func testNotification_OmitsEmojiMetadata_WhenUnset() async {
+        mockPermissionService.hasAccessibilityPermissionSubject.send(true)
+        let sut = createService()
+        let macro = createTestMacro(
+            name: "Plain Click",
+            emoji: "",
+            notificationPersistence: .startAndEnd
+        )
+
+        let executionTask = await sut.executeMacro(macro)
+        await mockDelayer.waitForSleeps(count: 1)
+
+        XCTAssertEqual(mockNotificationService.lastShownNotification?.title, "Started Plain Click")
+        XCTAssertNil(mockNotificationService.lastShownNotification?.metadata?.emoji)
+
+        await mockDelayer.resumeNextSleep()
+        await executionTask?.value
+    }
+
+    func testNotification_WhileRunning_CarriesEmojiInMetadata() async {
+        mockPermissionService.hasAccessibilityPermissionSubject.send(true)
+        let sut = createService()
+        let macro = createTestMacro(
+            name: "Spam",
+            emoji: "🍕",
+            notificationPersistence: .whileRunning
+        )
+
+        let executionTask = await sut.executeMacro(macro)
+        await mockDelayer.waitForSleeps(count: 1)
+
+        XCTAssertEqual(mockNotificationService.lastShownNotification?.title, "Spam")
+        XCTAssertEqual(mockNotificationService.lastShownNotification?.metadata?.emoji, "🍕")
+
+        await mockDelayer.resumeNextSleep()
+        await executionTask?.value
+    }
+
     func testStopAllMacros_StopsAllExecutions() async {
         // Given
         mockPermissionService.hasAccessibilityPermissionSubject.send(true)
@@ -340,7 +487,7 @@ class MacroExecutorServiceTests: XCTestCase {
         // Given
         mockPermissionService.hasAccessibilityPermissionSubject.send(true)
         mockMouseInfo.mouseLocation = CGPoint(x: 100, y: 200)
-        mockRandomProvider.randomValues = [0.5, 0.8]
+        mockRandomProvider.randomValues = [0, 6]
         
         let sut = createService()
         let action = MouseClickAction(
@@ -426,6 +573,170 @@ class MacroExecutorServiceTests: XCTestCase {
         XCTAssertTrue(mockEventPoster.keyDownEvents.first!.flags.contains(.maskShift))
     }
     
+    // MARK: - Text Input Tests
+
+    func testTextInput_PostsUnicodeStringPerCharacter() async {
+        // Given
+        mockPermissionService.hasAccessibilityPermissionSubject.send(true)
+        let sut = createService()
+        let action = TextInputAction(text: "abc", perCharacterDelay: 0)
+        let macro = createTestMacro(action: AnyMacroAction(action))
+
+        // When
+        let executionTask = await sut.executeMacro(macro)
+        await mockDelayer.waitAndResumeNextSleep()
+        await resumeTextInputYields(count: 2)
+        await executionTask?.value
+
+        // Then — one unicode-string call per character, in order
+        XCTAssertEqual(mockEventPoster.unicodeEvents.count, 3)
+        XCTAssertEqual(mockEventPoster.unicodeEvents.map(\.string), ["a", "b", "c"])
+    }
+
+    func testTextInput_NewlineUsesReturnKeyCode() async {
+        // Given — text with an embedded newline
+        mockPermissionService.hasAccessibilityPermissionSubject.send(true)
+        let sut = createService()
+        let action = TextInputAction(text: "a\nb", perCharacterDelay: 0)
+        let macro = createTestMacro(action: AnyMacroAction(action))
+
+        // When
+        let executionTask = await sut.executeMacro(macro)
+        await mockDelayer.waitAndResumeNextSleep()
+        await resumeTextInputYields(count: 2)
+        await executionTask?.value
+
+        // Then — "a" and "b" via unicode, newline via Return (keyCode 36)
+        XCTAssertEqual(mockEventPoster.unicodeEvents.map(\.string), ["a", "b"])
+        XCTAssertEqual(mockEventPoster.keyDownEvents.count, 1)
+        XCTAssertEqual(mockEventPoster.keyDownEvents.first?.virtualKey, 36)
+        XCTAssertEqual(mockEventPoster.keyUpEvents.count, 1)
+        XCTAssertEqual(mockEventPoster.keyUpEvents.first?.virtualKey, 36)
+    }
+
+    func testTextInput_TabUsesTabKeyCode() async {
+        // Given
+        mockPermissionService.hasAccessibilityPermissionSubject.send(true)
+        let sut = createService()
+        let action = TextInputAction(text: "\t", perCharacterDelay: 0)
+        let macro = createTestMacro(action: AnyMacroAction(action))
+
+        // When
+        let executionTask = await sut.executeMacro(macro)
+        await mockDelayer.waitAndResumeNextSleep()
+        await executionTask?.value
+
+        // Then — Tab via key event (keyCode 48), no unicode
+        XCTAssertEqual(mockEventPoster.unicodeEvents.count, 0)
+        XCTAssertEqual(mockEventPoster.keyDownEvents.first?.virtualKey, 48)
+    }
+
+    func testTextInput_AlwaysIgnoresHeldModifiers() async {
+        // Given — a system modifier is held (e.g. the user's trigger keybind is still pressed)
+        mockPermissionService.hasAccessibilityPermissionSubject.send(true)
+        mockModifierMonitor.currentFlags = [.maskCommand, .maskShift]
+        let sut = createService()
+        let action = TextInputAction(text: "a", perCharacterDelay: 0)
+        let macro = createTestMacro(action: AnyMacroAction(action))
+
+        // When
+        let executionTask = await sut.executeMacro(macro)
+        await mockDelayer.waitAndResumeNextSleep()
+        await executionTask?.value
+
+        // Then — flags are always zero. keyboardSetUnicodeString ignores them
+        // anyway, but enforcing this also protects the Return/Tab paths where
+        // flags ARE honored (a trailing ⌘+Return in the macro would otherwise
+        // misfire in the target app).
+        XCTAssertEqual(mockEventPoster.unicodeEvents.count, 1)
+        XCTAssertEqual(mockEventPoster.unicodeEvents.first?.flags, [])
+    }
+
+    func testTextInput_PerCharacterDelay_SleepsBetweenChars() async {
+        // Given — 3 chars, 10ms delay → 2 inter-char sleeps of 10ms each (no delay after last)
+        mockPermissionService.hasAccessibilityPermissionSubject.send(true)
+        let sut = createService()
+        let action = TextInputAction(text: "abc", perCharacterDelay: 0.010)
+        let macro = createTestMacro(action: AnyMacroAction(action))
+
+        // When
+        let executionTask = await sut.executeMacro(macro)
+        await mockDelayer.waitAndResumeNextSleep() // initial macro delay
+        await mockDelayer.waitAndResumeNextSleep() // after 'a'
+        await mockDelayer.waitAndResumeNextSleep() // after 'b'
+        await executionTask?.value
+
+        // Then — sleeps[0] is the macro's initial 100ms delay; [1] and [2] are
+        // the per-character 10ms gaps. No 4th sleep after the last char.
+        let sleeps = await mockDelayer.sleepCalls
+        XCTAssertEqual(sleeps.count, 3)
+        XCTAssertEqual(sleeps[1], 10_000_000)
+        XCTAssertEqual(sleeps[2], 10_000_000)
+        XCTAssertEqual(mockEventPoster.unicodeEvents.count, 3)
+    }
+
+    func testTextInput_PlaysNoIterationSound_EvenWhenSoundOnClickIsSet() async {
+        // Given — soundOnClick is set, but text input should never play it.
+        // Only the start sound goes through SoundService for textInput macros.
+        mockPermissionService.hasAccessibilityPermissionSubject.send(true)
+        let sut = createService()
+        let action = TextInputAction(text: "abc", perCharacterDelay: 0)
+        let macro = createTestMacro(
+            action: AnyMacroAction(action),
+            soundOnStart: "start.wav",
+            soundOnClick: "type.wav"
+        )
+
+        // When
+        let executionTask = await sut.executeMacro(macro)
+        await mockDelayer.waitAndResumeNextSleep()
+        await resumeTextInputYields(count: 2)
+        await executionTask?.value
+
+        // Then — start.wav played once, type.wav never
+        XCTAssertEqual(mockSoundService.soundNamesPlayed, ["start.wav"])
+        XCTAssertEqual(mockEventPoster.unicodeEvents.count, 3)
+    }
+
+    func testTextInput_ZeroDelayYieldsBetweenCharactersSoStopAllCanCancel() async {
+        // Given — a zero-delay text macro is parked at the first cooperative
+        // yield after typing "a", leaving the MainActor free for Stop All.
+        mockPermissionService.hasAccessibilityPermissionSubject.send(true)
+        let sut = createService()
+        let action = TextInputAction(text: "abc", perCharacterDelay: 0)
+        let macro = createTestMacro(action: AnyMacroAction(action))
+
+        // When
+        let executionTask = await sut.executeMacro(macro)
+        await mockDelayer.waitAndResumeNextSleep()
+        await mockDelayer.waitForYields(count: 1)
+
+        XCTAssertEqual(mockEventPoster.unicodeEvents.map(\.string), ["a"])
+
+        sut.stopAllMacros()
+        await mockDelayer.resumeNextYield()
+        await executionTask?.value
+
+        // Then — cancellation is observed before "b" or "c" can be posted.
+        XCTAssertEqual(mockEventPoster.unicodeEvents.map(\.string), ["a"])
+        XCTAssertFalse(sut.isActive(macro))
+    }
+
+    func testTextInput_EmptyText_PostsNothing() async {
+        // Given — empty TextInputAction is invalid, so executeMacro should bail
+        mockPermissionService.hasAccessibilityPermissionSubject.send(true)
+        let sut = createService()
+        let action = TextInputAction(text: "")
+        let macro = createTestMacro(action: AnyMacroAction(action))
+
+        // When
+        let executionTask = await sut.executeMacro(macro)
+
+        // Then — invalid macro: never starts, no events
+        XCTAssertNil(executionTask)
+        XCTAssertEqual(mockEventPoster.unicodeEvents.count, 0)
+    }
+
     // MARK: - Repeat and Loop Tests
     
     func testRepeatCount_ExecutesCorrectNumberOfTimes() async {
@@ -547,13 +858,13 @@ class MacroExecutorServiceTests: XCTestCase {
         // Loop delay (should be 120ms = 100 * 1.2)
         await mockDelayer.waitForSleeps(count: 2)
         let lastSleep = await mockDelayer.sleepCalls.last
-        XCTAssertEqual(lastSleep, 170_000_000)
+        XCTAssertEqual(lastSleep, 120_000_000)
         await mockDelayer.resumeNextSleep()
         
         await executionTask?.value
         
         // Then
-        let expectedSleepCalls: [UInt64] = [100_000_000, 170_000_000]
+        let expectedSleepCalls: [UInt64] = [100_000_000, 120_000_000]
         let actualSleepCalls = await mockDelayer.sleepCalls
         XCTAssertEqual(actualSleepCalls, expectedSleepCalls)
     }
@@ -627,11 +938,11 @@ class MacroExecutorServiceTests: XCTestCase {
     }
 
     func testRandomDelay_RandomizesTargetPeriod_NotResidual() async {
-        // Given — base 100ms, range 1.0...2.0 with mockRandom value 0.5
-        // → multiplier = 1.0 + 0.5*(2.0-1.0) = 1.5 → target period 150ms.
+        // Given — base 100ms, range 1.0...2.0 with mockRandom value 1.5
+        // → multiplier = 1.5 → target period 150ms.
         // Iteration takes 20ms → residual should be 130ms.
         mockPermissionService.hasAccessibilityPermissionSubject.send(true)
-        mockRandomProvider.randomValues = [0.5]
+        mockRandomProvider.randomValues = [1.5]
         let sut = createService()
         let macro = createTestMacro(
             delay: 100,
@@ -1170,7 +1481,7 @@ class MacroExecutorServiceTests: XCTestCase {
         await mockModifierMonitor.reset()
         mockClock.reset()
     }
-    
+
     private func createService() -> MacroExecutorService {
         return MacroExecutorService(
             notificationService: mockNotificationService,
