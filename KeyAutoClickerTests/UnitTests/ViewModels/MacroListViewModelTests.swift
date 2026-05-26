@@ -313,7 +313,7 @@ final class MacroListViewModelTests: XCTestCase {
         XCTAssertEqual(mockInputListener.registeredShortcuts.first?.shortcut, shortcut)
     }
 
-    func testSetupShortcuts_DuplicateMacroShortcutsRegisterOnlyFirst() {
+    func testSetupShortcuts_DuplicateMacroShortcutsAllRegister() {
         // Given
         mockSettingsService.settings.globalStopShortcut = .never
         createSUT()
@@ -335,8 +335,9 @@ final class MacroListViewModelTests: XCTestCase {
         wait(for: [expectation], timeout: 1.0)
 
         // Then
-        XCTAssertEqual(mockInputListener.registerCallCount, 1)
-        XCTAssertEqual(mockInputListener.registeredShortcuts.first?.shortcut, shortcut)
+        XCTAssertEqual(mockInputListener.registerCallCount, 2)
+        XCTAssertEqual(mockInputListener.registeredShortcuts.count, 2)
+        XCTAssertTrue(mockInputListener.registeredShortcuts.allSatisfy { $0.shortcut == shortcut })
     }
     
     // MARK: - Macro Operations Tests

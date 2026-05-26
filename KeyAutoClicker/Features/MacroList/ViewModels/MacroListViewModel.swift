@@ -175,12 +175,10 @@ final class MacroListViewModel: ObservableObject {
             }
         }
 
-        var registeredMacroShortcuts = Set<KeyShortcut>()
         for macro in macros where macro.isEnabled && macro.isValid {
             let shortcut = macro.keyShortcut
             guard !shortcut.isNever else { continue }
             guard shortcut != stopShortcut else { continue }
-            guard registeredMacroShortcuts.insert(shortcut).inserted else { continue }
 
             inputListener.register(shortcut: shortcut) { [weak self] in
                 Task { @MainActor [weak self] in
