@@ -15,6 +15,7 @@ final class AppViewModel: ObservableObject {
     
     let appCoordinator: AppCoordinatorProtocol
     let inputListener: InputListenerProtocol
+    let keySequenceRecorderService: KeySequenceRecorderServiceProtocol
     let soundService: SoundServiceProtocol
     let storageService: StorageServiceProtocol
     let permissionService: PermissionServiceProtocol
@@ -35,12 +36,18 @@ final class AppViewModel: ObservableObject {
     // MARK: - Initialization
     
     init() {
+        let processArguments = ProcessInfo.processInfo.arguments
+        let isUITesting = processArguments.contains("--uitesting")
+
         self.appCoordinator = AppCoordinator()
         self.inputListener = InputListener()
+        self.keySequenceRecorderService = KeySequenceRecorderService()
         
         self.settingsService = SettingsService(userDefaults: .standard)
         
-        self.storageService = StorageService()
+        self.storageService = StorageService(
+            applicationSupportFolderName: isUITesting ? "KeyAutoClicker-UITests" : "KeyAutoClicker"
+        )
         self.notificationService = NotificationService()
 #if DEBUG
         self.supportPurchaseService = DisabledSupportPurchaseService()
@@ -52,7 +59,7 @@ final class AppViewModel: ObservableObject {
         self.permissionService = PermissionService(notificationService: self.notificationService)
         
         // Check for UI Testing reset flag
-        let shouldReset = ProcessInfo.processInfo.arguments.contains("--reset-state")
+        let shouldReset = processArguments.contains("--reset-state")
         self.macroService = MacroService(storageService: self.storageService, shouldReset: shouldReset)
         
         self.macroExecutorService = MacroExecutorService(
@@ -81,7 +88,17 @@ final class AppViewModel: ObservableObject {
     
     private func checkInitialPermissions() {
         Task {
-            hasAccessibilityPermission = await permissionService.hasAccessibilityPermission()
+            // On the very first launch, actually ask the system rather than only
+            // reading the cached status. The request is what registers the app with
+            // TCC, and without it KeyAutoClicker is missing from Privacy & Security >
+            // Accessibility when the user goes there to turn it on. This is the system
+            // prompt, not a launch-blocking alert of ours; the in-window guidance
+            // stays the way the user is walked through granting access.
+            if permissionService.isFirstPermissionRequest {
+                hasAccessibilityPermission = await permissionService.requestAccessibilityPermission()
+            } else {
+                hasAccessibilityPermission = await permissionService.hasAccessibilityPermission()
+            }
         }
     }
     

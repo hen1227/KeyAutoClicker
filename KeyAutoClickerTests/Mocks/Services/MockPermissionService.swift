@@ -48,6 +48,12 @@ final class MockPermissionService: PermissionServiceProtocol {
     }
     
     var timeSinceLastCheck: TimeInterval?
+    
+    /// Controllable property for `isFirstPermissionRequest`
+    var mockIsFirstPermissionRequest: Bool = false
+    var isFirstPermissionRequest: Bool {
+        return mockIsFirstPermissionRequest
+    }
 
     // MARK: - Testable Properties
     
@@ -121,6 +127,7 @@ final class MockPermissionService: PermissionServiceProtocol {
         mockIsProcessTrusted = false
         mockShouldRefresh = false
         mockRequestPermissionResult = false
+        mockIsFirstPermissionRequest = false
         
         hasAccessibilityPermissionAsyncCallCount = 0
         requestPermissionCallCount = 0

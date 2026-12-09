@@ -41,7 +41,6 @@ final class PermissionService: ObservableObject, PermissionServiceProtocol {
     private let userDefaults: KeyValueStore
     private let timerScheduler: TimerScheduling
     private let workspace: WorkspaceOperations
-    private let alertPresenter: AlertPresentation
     private let dateProvider: DateProvider
     
     // MARK: - Private Properties
@@ -62,7 +61,6 @@ final class PermissionService: ObservableObject, PermissionServiceProtocol {
         userDefaults: KeyValueStore = UserDefaults.standard,
         timerScheduler: TimerScheduling = SystemTimerScheduler(),
         workspace: WorkspaceOperations = NSWorkspace.shared,
-        alertPresenter: AlertPresentation = SystemAlertPresenter(),
         dateProvider: DateProvider = SystemDateProvider(),
     ) {
         
@@ -71,7 +69,6 @@ final class PermissionService: ObservableObject, PermissionServiceProtocol {
         self.userDefaults = userDefaults
         self.timerScheduler = timerScheduler
         self.workspace = workspace
-        self.alertPresenter = alertPresenter
         self.dateProvider = dateProvider
         
         Task {
@@ -105,30 +102,30 @@ final class PermissionService: ObservableObject, PermissionServiceProtocol {
         
         // If not trusted and should show prompt
         if showPrompt {
-            // Check if we've shown the prompt before
-            let hasShownBefore = userDefaults.bool(forKey: hasShownPermissionPromptKey)
+            let hasAskedBefore = userDefaults.bool(forKey: hasShownPermissionPromptKey)
             
-            if !hasShownBefore {
-                // First time - show system prompt
-                let options: NSDictionary = [kAXTrustedCheckOptionPrompt.takeUnretainedValue(): true]
-                let trusted = axChecker.requestTrustWithPrompt()
-                
-                userDefaults.set(true, forKey: hasShownPermissionPromptKey)
-                
-                if trusted {
-                    hasAccessibilityPermission = true
-                    savePermissionStatus(true)
-                    return true
-                }
-                
-                startTemporaryMonitoring()
-                
-            } else {
-                // Not first time - show custom alert and open preferences
-                await showPermissionAlert()
-                
-                startTemporaryMonitoring()
+            // Ask every time. The request is idempotent and macOS shows its native
+            // prompt at most once per app, but the call itself is what registers
+            // KeyAutoClicker with TCC and so puts it in the Accessibility list. Gating
+            // it behind `hasAskedBefore` meant a single failed first attempt left the
+            // app permanently absent from that list, forcing users to add it by hand.
+            let trusted = axChecker.requestTrustWithPrompt()
+            
+            userDefaults.set(true, forKey: hasShownPermissionPromptKey)
+            
+            if trusted {
+                hasAccessibilityPermission = true
+                savePermissionStatus(true)
+                return true
             }
+            
+            // The system prompt only appears on the first request. After that, take the
+            // user straight to the Accessibility pane - where the app is now listed.
+            if hasAskedBefore {
+                openAccessibilityPreferences()
+            }
+            
+            startTemporaryMonitoring()
         }
         
         hasAccessibilityPermission = false
@@ -163,7 +160,6 @@ final class PermissionService: ObservableObject, PermissionServiceProtocol {
                 
                 checkCount += 1
                 
-                let previousStatus = self.hasAccessibilityPermission
                 await self.checkAndUpdatePermissionStatus()
                 
                 // Stop if permission granted or max checks reached
@@ -274,24 +270,10 @@ final class PermissionService: ObservableObject, PermissionServiceProtocol {
         }
     }
     
-    @MainActor
-    private func showPermissionAlert() async {
-        let response = alertPresenter.showAlert(
-            title: "System Permission Required",
-            message: "KeyAutoClicker requires system access to perform custom clicking and typing actions.\n\nClick 'Open Settings' to grant permission in System Settings.",
-            style: .warning,
-            buttons: ["Open Settings", "Cancel"]
-        )
-        
-        if response == .alertFirstButtonReturn {
-            openAccessibilityPreferences()
-        }
-    }
-    
     private func showPermissionGrantedNotification() {
         notificationService.showPopup(
-            title: "Permission Granted",
-            subtitle: "KeyAutoClicker can now monitor and simulate input",
+            title: String(localized: "Permission Granted", comment: "Notification title after accessibility permission is granted."),
+            subtitle: String(localized: "KeyAutoClicker can now monitor and simulate input", comment: "Notification subtitle after accessibility permission is granted."),
             metadata: NotificationMetadata(
                 icon: "checkmark.circle.fill"
             ),
@@ -303,8 +285,8 @@ final class PermissionService: ObservableObject, PermissionServiceProtocol {
     
     private func showPermissionRevokedNotification() {
         notificationService.showPopup(
-            title: "Permission Revoked",
-            subtitle: "KeyAutoClicker requires system permission to function",
+            title: String(localized: "Permission Revoked", comment: "Notification title after accessibility permission is revoked."),
+            subtitle: String(localized: "KeyAutoClicker requires system permission to function", comment: "Notification subtitle after accessibility permission is revoked."),
             metadata: NotificationMetadata(
                 icon: "exclamationmark.triangle.fill"
             ),
@@ -336,9 +318,9 @@ extension PermissionService {
     /// Get a user-friendly description of the current permission status
     var permissionStatusDescription: String {
         if hasAccessibilityPermission {
-            return "All permissions granted"
+            return String(localized: "All permissions granted", comment: "Permission status description when permissions are granted.")
         } else {
-            return "System permission required"
+            return String(localized: "System permission required", comment: "Permission status description when system permission is missing.")
         }
     }
     

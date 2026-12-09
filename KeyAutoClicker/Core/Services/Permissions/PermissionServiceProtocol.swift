@@ -8,6 +8,7 @@
 import Combine
 import Foundation
 
+@MainActor
 protocol PermissionServiceProtocol: AnyObject {
     // MARK: - Observable State
     
@@ -36,6 +37,11 @@ protocol PermissionServiceProtocol: AnyObject {
     
     /// Time interval since last permission check
     var timeSinceLastCheck: TimeInterval? { get }
+    
+    /// Whether the app has never asked the system for accessibility access.
+    /// Used on first launch to register with TCC so the app shows up in
+    /// Privacy & Security > Accessibility before the user goes looking for it.
+    var isFirstPermissionRequest: Bool { get }
     
     // MARK: - Core Methods
     
@@ -98,24 +104,24 @@ enum PermissionError: LocalizedError, Equatable {
     var errorDescription: String? {
         switch self {
         case .accessibilityDenied:
-            return "System permission denied. Please grant permission in System Settings."
+            return String(localized: "System permission denied. Please grant permission in System Settings.", comment: "Permission error description.")
         case .accessibilityNotDetermined:
-            return "System permission status could not be determined."
+            return String(localized: "System permission status could not be determined.", comment: "Permission error description.")
         case .systemPreferencesUnavailable:
-            return "Unable to open System Settings."
+            return String(localized: "Unable to open System Settings.", comment: "Permission error description.")
         case .permissionCheckFailed(let error):
-            return "Failed to check permissions: \(error.localizedDescription)"
+            return String(localized: "Failed to check permissions: \(error.localizedDescription)", comment: "Permission error description with underlying error.")
         }
     }
     
     var recoverySuggestion: String? {
         switch self {
         case .accessibilityDenied, .accessibilityNotDetermined:
-            return "Open System Settings > Privacy & Security and grant permission to KeyAutoClicker."
+            return String(localized: "Open System Settings > Privacy & Security and grant permission to KeyAutoClicker.", comment: "Permission error recovery suggestion.")
         case .systemPreferencesUnavailable:
-            return "Manually open System Settings and navigate to Privacy & Security."
+            return String(localized: "Manually open System Settings and navigate to Privacy & Security.", comment: "Permission error recovery suggestion.")
         case .permissionCheckFailed:
-            return "Try restarting the application or contact support if the issue persists."
+            return String(localized: "Try restarting the application or contact support if the issue persists.", comment: "Permission error recovery suggestion.")
         }
     }
 }

@@ -21,7 +21,6 @@ class PermissionServiceTests: XCTestCase {
     var mockKeyValueStore: MockKeyValueStore!
     var mockTimerScheduler: MockTimerScheduler!
     var mockWorkspace: MockWorkspace!
-    var mockAlertPresenter: MockAlertPresenter!
     var mockDateProvider: MockDateProvider!
     var cancellables: Set<AnyCancellable>!
     
@@ -35,7 +34,6 @@ class PermissionServiceTests: XCTestCase {
         mockKeyValueStore = MockKeyValueStore()
         mockTimerScheduler = MockTimerScheduler()
         mockWorkspace = MockWorkspace()
-        mockAlertPresenter = MockAlertPresenter()
         mockDateProvider = MockDateProvider(date: Date())
         cancellables = []
     }
@@ -47,7 +45,6 @@ class PermissionServiceTests: XCTestCase {
         mockKeyValueStore = nil
         mockTimerScheduler = nil
         mockWorkspace = nil
-        mockAlertPresenter = nil
         mockDateProvider = nil
         super.tearDown()
     }
@@ -97,15 +94,14 @@ class PermissionServiceTests: XCTestCase {
         // Then
         XCTAssertFalse(granted)
         XCTAssertEqual(mockAXChecker.requestTrustCallCount, 1)
-        XCTAssertEqual(mockAlertPresenter.showAlertCallCount, 0)
+        XCTAssertEqual(mockWorkspace.openCallCount, 0)
         XCTAssertTrue(mockKeyValueStore.bool(forKey: "hasShownAccessibilityPermissionPrompt"))
     }
     
-    func testRequestPermission_SubsequentTime_ShowsCustomAlert() async {
+    func testRequestPermission_SubsequentTime_AsksAgainAndOpensAccessibilitySettings() async {
         // Given
         mockAXChecker.isTrustedResult = false
         mockKeyValueStore.set(true, forKey: "hasShownAccessibilityPermissionPrompt")
-        mockAlertPresenter.modalResponse = .alertFirstButtonReturn
         let sut = createPermissionService()
         await waitForPublisherUpdate(sut)
         
@@ -114,10 +110,26 @@ class PermissionServiceTests: XCTestCase {
         
         // Then
         XCTAssertFalse(granted)
-        XCTAssertEqual(mockAXChecker.requestTrustCallCount, 0)
-        XCTAssertEqual(mockAlertPresenter.showAlertCallCount, 1)
+        // The request is re-issued every time: it is what registers the app with TCC
+        // so it appears in the Accessibility list, and macOS suppresses the repeat prompt.
+        XCTAssertEqual(mockAXChecker.requestTrustCallCount, 1)
         XCTAssertEqual(mockWorkspace.openCallCount, 1)
         XCTAssertTrue(mockWorkspace.openedURL?.absoluteString.contains("Privacy_Accessibility") ?? false)
+    }
+    
+    func testRequestPermission_FirstTime_DoesNotOpenSettingsBehindSystemPrompt() async {
+        // Given
+        mockAXChecker.isTrustedResult = false
+        mockAXChecker.requestTrustResult = false
+        let sut = createPermissionService()
+        await waitForPublisherUpdate(sut)
+        
+        // When
+        _ = await sut.requestAccessibilityPermission()
+        
+        // Then: the system prompt is the only UI on the first attempt
+        XCTAssertEqual(mockWorkspace.openCallCount, 0)
+        XCTAssertFalse(sut.isFirstPermissionRequest)
     }
     
     func testRequestPermission_AlreadyGranted_ReturnsImmediately() async {
@@ -132,7 +144,7 @@ class PermissionServiceTests: XCTestCase {
         // Then
         XCTAssertTrue(granted)
         XCTAssertEqual(mockAXChecker.requestTrustCallCount, 0)
-        XCTAssertEqual(mockAlertPresenter.showAlertCallCount, 0)
+        XCTAssertEqual(mockWorkspace.openCallCount, 0)
     }
     
     func testRequestPermission_WithoutPrompt_DoesNotShowUI() async {
@@ -147,7 +159,7 @@ class PermissionServiceTests: XCTestCase {
         // Then
         XCTAssertFalse(granted)
         XCTAssertEqual(mockAXChecker.requestTrustCallCount, 0)
-        XCTAssertEqual(mockAlertPresenter.showAlertCallCount, 0)
+        XCTAssertEqual(mockWorkspace.openCallCount, 0)
         XCTAssertEqual(mockTimerScheduler.scheduleCallCount, 0)
     }
     
@@ -167,7 +179,10 @@ class PermissionServiceTests: XCTestCase {
         XCTAssertTrue(sut.hasAccessibilityPermission)
         XCTAssertNil(sut.permissionError)
         XCTAssertEqual(mockNotificationService.showPopupCallCount, 1)
-        XCTAssertTrue(mockNotificationService.lastShownNotification?.title.contains("Granted") ?? false)
+        XCTAssertEqual(
+            mockNotificationService.lastShownNotification?.title,
+            String(localized: "Permission Granted")
+        )
     }
     
     func testPermissionRevoked_ShowsNotification() async {
@@ -185,7 +200,10 @@ class PermissionServiceTests: XCTestCase {
         XCTAssertFalse(sut.hasAccessibilityPermission)
         XCTAssertEqual(sut.permissionError, .accessibilityDenied)
         XCTAssertEqual(mockNotificationService.showPopupCallCount, 1)
-        XCTAssertTrue(mockNotificationService.lastShownNotification?.title.contains("Revoked") ?? false)
+        XCTAssertEqual(
+            mockNotificationService.lastShownNotification?.title,
+            String(localized: "Permission Revoked")
+        )
     }
     
     // MARK: - Monitoring Tests
@@ -273,7 +291,6 @@ class PermissionServiceTests: XCTestCase {
             userDefaults: mockKeyValueStore,
             timerScheduler: mockTimerScheduler,
             workspace: mockWorkspace,
-            alertPresenter: mockAlertPresenter,
             dateProvider: mockDateProvider
         )
     }
