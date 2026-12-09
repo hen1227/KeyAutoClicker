@@ -43,6 +43,7 @@ Key Sequences are here, along with new languages and a smoother setup experience
 • Fine-tune each key or shortcut's start time and hold duration, including overlapping inputs, then preview the result before saving.
 • Control the initial delay, pause between runs, repeat count, and timing randomization for each sequence.
 • Use KeyAutoClicker in Spanish, French, Japanese, Simplified Chinese, and Traditional Chinese, in addition to English.
+• Find KeyAutoClicker already listed in System Settings > Privacy & Security > Accessibility, instead of adding it yourself with the + button.
 • Follow clearer, non-blocking guidance for Accessibility access, with permission status refreshed when you return from System Settings.
 • Enjoy more reliable app launches, Launch at Login behavior, localized number entry, and general stability improvements.
 ```
