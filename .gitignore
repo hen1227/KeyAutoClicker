@@ -27,6 +27,7 @@ Package.resolved
 *.tmp
 *.swp
 *.DS_Store
+(A Document Being Saved By xcodebuild*)/
 
 # App artifacts
 *.app
