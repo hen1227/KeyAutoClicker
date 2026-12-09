@@ -8,7 +8,7 @@
 
 <p align="center">
   <img alt="Platform" src="https://img.shields.io/badge/platform-macOS%2014%2B-blue" />
-  <img alt="Swift" src="https://img.shields.io/badge/Swift-5.9-orange" />
+  <img alt="Swift" src="https://img.shields.io/badge/Swift-5-orange" />
   <img alt="Dependencies" src="https://img.shields.io/badge/dependencies-none-brightgreen" />
   <img alt="License" src="https://img.shields.io/badge/license-CC%20BY--NC%204.0-green" />
 </p>
@@ -36,7 +36,9 @@ https://apps.apple.com/us/app/keyautoclicker/id6447110146?mt=12
 
 ## Highlights
 
-- **Mouse & Keyboard Automation**  
+Available in English, Spanish, French, Japanese, Simplified Chinese, and Traditional Chinese. See [localization notes](Documentation/Localization.md) for terminology and translation checks.
+
+- **Mouse & Keyboard Automation**
   Automate Left/Right/Middle clicks or any custom key press.
 
 - **Background Mode**  
