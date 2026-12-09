@@ -84,7 +84,8 @@ class SoundServiceTests: XCTestCase {
         let available = sut.availableSounds
         
         // Then
-        XCTAssertTrue(available.contains("No Sound"))
+        XCTAssertTrue(available.contains(SoundCatalog.noSoundID))
+        XCTAssertEqual(SoundCatalog.displayName(for: SoundCatalog.noSoundID), String(localized: "No Sound"))
         XCTAssertTrue(available.contains("Pop"))
     }
     
@@ -115,10 +116,23 @@ class SoundServiceTests: XCTestCase {
         mockSettingsService.settings.soundVolume = 1.0
         
         // When
-        await sut.playSound(named: "No Sound")
+        await sut.playSound(named: SoundCatalog.noSoundID)
         
         // Then
         // The service should not have even tried to make a player
+        XCTAssertEqual(mockSoundFactory.makePlayerCallCount, 0)
+    }
+
+    func testPlaySoundWithLegacyNoSoundName() async {
+        // Given
+        sut = createSUT()
+
+        mockSettingsService.settings.soundVolume = 1.0
+
+        // When
+        await sut.playSound(named: SoundCatalog.legacyNoSoundName)
+
+        // Then
         XCTAssertEqual(mockSoundFactory.makePlayerCallCount, 0)
     }
     
@@ -236,7 +250,7 @@ class SoundServiceTests: XCTestCase {
         // When
         sut = createSUT()
         
-        await sut.preloadSound(named: "No Sound")
+        await sut.preloadSound(named: SoundCatalog.noSoundID)
         
         // Then
         XCTAssertEqual(mockSoundFactory.makePlayerCallCount, 0)

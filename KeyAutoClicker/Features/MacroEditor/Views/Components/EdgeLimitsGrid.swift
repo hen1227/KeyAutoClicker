@@ -68,8 +68,16 @@ struct EdgeLimitsGrid: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("Edge Zone \(zone.rawValue)")
-        .accessibilityLabel("\(zone.displayName), \(enabled ? "enabled" : "disabled")")
-        .help("\(zone.displayName.capitalized) — \(enabled ? "stops macro when reached" : "ignored")")
+        .accessibilityLabel(
+            enabled
+                ? String(localized: "Enabled zone: \(zone.displayName)", comment: "Accessibility label for an enabled edge-limit zone.")
+                : String(localized: "Disabled zone: \(zone.displayName)", comment: "Accessibility label for a disabled edge-limit zone.")
+        )
+        .help(
+            enabled
+                ? String(localized: "Stops macro when cursor reaches zone: \(zone.displayName)", comment: "Help text for an enabled edge-limit zone.")
+                : String(localized: "Ignored edge-limit zone: \(zone.displayName)", comment: "Help text for a disabled edge-limit zone.")
+        )
     }
 
     private func safeCenter() -> some View {

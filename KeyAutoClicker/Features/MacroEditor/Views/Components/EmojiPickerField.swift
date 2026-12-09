@@ -87,10 +87,14 @@ struct EmojiPickerField: View {
             }
         }
         .help(emoji.isEmpty
-              ? "Click to choose an emoji icon"
-              : "Click to change emoji · Right-click to clear")
+              ? String(localized: "Click to choose an emoji icon", comment: "Help text for empty macro emoji picker.")
+              : String(localized: "Click to change emoji · Right-click to clear", comment: "Help text for macro emoji picker with an emoji selected."))
         .accessibilityIdentifier("Macro Emoji Field")
-        .accessibilityLabel(emoji.isEmpty ? "Choose macro emoji" : "Macro emoji \(emoji)")
+        .accessibilityLabel(
+            emoji.isEmpty
+                ? String(localized: "Choose macro emoji", comment: "Accessibility label for empty macro emoji picker.")
+                : String(localized: "Macro emoji \(emoji)", comment: "Accessibility label for macro emoji picker with selected emoji.")
+        )
         .animation(.easeOut(duration: 0.15), value: emoji.isEmpty)
         .animation(.easeOut(duration: 0.15), value: focused)
     }

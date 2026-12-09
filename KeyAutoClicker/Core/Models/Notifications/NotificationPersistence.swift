@@ -13,22 +13,15 @@ enum NotificationPersistence: String, Codable, CaseIterable, Identifiable {
     var displayName: String {
         switch self {
         case .none:
-            return "None"
+            return String(localized: "None", comment: "Notification persistence option: no notifications.")
         case .startAndEnd:
-            return "Start & End"
+            return String(localized: "Start & End", comment: "Notification persistence option: show notifications when a macro starts and ends.")
         case .whileRunning:
-            return "While Running"
+            return String(localized: "While Running", comment: "Notification persistence option: show a notification while a macro is running.")
         }
     }
     
     var id: String {
-        switch self {
-        case .none:
-            return "None"
-        case .startAndEnd:
-            return "Start & End"
-        case .whileRunning:
-            return "While Running"
-        }
+        rawValue
     }
 }

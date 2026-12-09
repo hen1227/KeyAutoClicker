@@ -19,21 +19,53 @@ struct MouseClickAction: MacroAction, Equatable, Codable, Identifiable {
         }
     }
     var description: String {
-        let clickName = clickType.description
+        let clickName = clickType.displayName
         
         if isPartialClick {
-            return "\(clickName) mouse down at (\(Int(exactPosition?.x ?? 0)), \(Int(exactPosition?.y ?? 0)))"
+            return String(
+                localized: "\(clickName) mouse down at (\(Int(exactPosition?.x ?? 0)), \(Int(exactPosition?.y ?? 0)))",
+                comment: "Macro action description for a mouse-down event at an x/y coordinate."
+            )
         } else if isMouseUpOnly {
-            return "\(clickName) mouse up at (\(Int(exactPosition?.x ?? 0)), \(Int(exactPosition?.y ?? 0)))"
+            return String(
+                localized: "\(clickName) mouse up at (\(Int(exactPosition?.x ?? 0)), \(Int(exactPosition?.y ?? 0)))",
+                comment: "Macro action description for a mouse-up event at an x/y coordinate."
+            )
         }
         
-        let clickText = clickCount > 1 ? " \(clickCount)x" : ""
         if let pos = exactPosition {
-            return "\(clickName)\(clickText) at (\(Int(pos.x)), \(Int(pos.y)))"
+            if clickCount > 1 {
+                return String(
+                    localized: "\(clickName) \(clickCount)x at (\(Int(pos.x)), \(Int(pos.y)))",
+                    comment: "Macro action description for multiple mouse clicks at an x/y coordinate. Example: Left Click 2x at (100, 200)."
+                )
+            }
+            return String(
+                localized: "\(clickName) at (\(Int(pos.x)), \(Int(pos.y)))",
+                comment: "Macro action description for a mouse click at an x/y coordinate."
+            )
         } else if moveMouse {
-            return "\(clickName)\(clickText) with random movement"
+            if clickCount > 1 {
+                return String(
+                    localized: "\(clickName) \(clickCount)x with random movement",
+                    comment: "Macro action description for multiple mouse clicks with random movement."
+                )
+            }
+            return String(
+                localized: "\(clickName) with random movement",
+                comment: "Macro action description for a mouse click with random movement."
+            )
         } else {
-            return "\(clickName)\(clickText) at current position"
+            if clickCount > 1 {
+                return String(
+                    localized: "\(clickName) \(clickCount)x at current position",
+                    comment: "Macro action description for multiple mouse clicks at the current pointer position."
+                )
+            }
+            return String(
+                localized: "\(clickName) at current position",
+                comment: "Macro action description for a mouse click at the current pointer position."
+            )
         }
     }
 

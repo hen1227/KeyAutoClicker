@@ -70,8 +70,8 @@ class MacroExecutorServiceTests: XCTestCase {
         randomDelay: Bool = false,
         randomDelayRange: ClosedRange<Double> = 0.5...1.5,
         keyShortcut: KeyShortcut = KeyShortcut(key: "a", modifiers: [.shift], keyCode: 0),
-        soundOnStart: String? = "No Sound",
-        soundOnClick: String? = "No Sound",
+        soundOnStart: String? = SoundCatalog.noSoundID,
+        soundOnClick: String? = SoundCatalog.noSoundID,
         notificationPersistence: NotificationPersistence = .startAndEnd,
         edgeLimits: EdgeLimits = .default
     ) -> Macro {
@@ -89,8 +89,8 @@ class MacroExecutorServiceTests: XCTestCase {
             randomDelayRange: randomDelayRange,
             repeatCount: repeatCount,
             notificationPersistence: notificationPersistence,
-            soundOnClick: soundOnClick ?? "No Sound",
-            soundOnStart: soundOnStart ?? "No Sound",
+            soundOnClick: soundOnClick ?? SoundCatalog.noSoundID,
+            soundOnStart: soundOnStart ?? SoundCatalog.noSoundID,
             edgeLimits: edgeLimits
         )
     }
@@ -149,7 +149,7 @@ class MacroExecutorServiceTests: XCTestCase {
         let sut = createService()
         let macro = createTestMacro()
         sut.setExecutionBlocked(true)
-        await mockPermissionService.reset()
+        mockPermissionService.reset()
 
         // When
         let executionTask = await sut.executeMacro(macro)
@@ -194,7 +194,10 @@ class MacroExecutorServiceTests: XCTestCase {
         XCTAssertEqual(mockSoundService.playSoundCallCount, 0)
         XCTAssertEqual(mockEventPoster.mouseDownEvents.count, 0)
         XCTAssertEqual(mockNotificationService.showPopupCallCount, 1)
-        XCTAssertEqual(mockNotificationService.lastShownNotification?.title, "Can't Run Test Macro")
+        XCTAssertEqual(
+            mockNotificationService.lastShownNotification?.title,
+            String(localized: "Can't Run \(macro.name)")
+        )
     }
 
     func testExecuteMacro_UnconfiguredKeyPress_DoesNotPostKeyCodeZero() async {
@@ -213,7 +216,10 @@ class MacroExecutorServiceTests: XCTestCase {
         XCTAssertEqual(mockEventPoster.keyDownEvents.count, 0)
         XCTAssertEqual(mockEventPoster.keyUpEvents.count, 0)
         XCTAssertEqual(mockNotificationService.showPopupCallCount, 1)
-        XCTAssertEqual(mockNotificationService.lastShownNotification?.subtitle, "Finish configuring this macro before running it.")
+        XCTAssertEqual(
+            mockNotificationService.lastShownNotification?.subtitle,
+            String(localized: "Finish configuring this macro before running it.")
+        )
     }
 
     func testExecuteMacro_InvalidDelay_DoesNotStartOrSleep() async {
@@ -287,12 +293,18 @@ class MacroExecutorServiceTests: XCTestCase {
         let executionTask = await sut.executeMacro(macro)
         await mockDelayer.waitForSleeps(count: 1)
 
-        XCTAssertEqual(mockNotificationService.lastShownNotification?.title, "Started Rocket Click")
+        XCTAssertEqual(
+            mockNotificationService.lastShownNotification?.title,
+            String(localized: "Started \(macro.name)")
+        )
         XCTAssertEqual(mockNotificationService.lastShownNotification?.metadata?.emoji, "🚀")
 
         await mockDelayer.resumeNextSleep()
         await executionTask?.value
-        XCTAssertEqual(mockNotificationService.lastShownNotification?.title, "Stopped Rocket Click")
+        XCTAssertEqual(
+            mockNotificationService.lastShownNotification?.title,
+            String(localized: "Stopped \(macro.name)")
+        )
         XCTAssertEqual(mockNotificationService.lastShownNotification?.metadata?.emoji, "🚀")
     }
 
@@ -308,7 +320,10 @@ class MacroExecutorServiceTests: XCTestCase {
         let executionTask = await sut.executeMacro(macro)
         await mockDelayer.waitForSleeps(count: 1)
 
-        XCTAssertEqual(mockNotificationService.lastShownNotification?.title, "Started Plain Click")
+        XCTAssertEqual(
+            mockNotificationService.lastShownNotification?.title,
+            String(localized: "Started \(macro.name)")
+        )
         XCTAssertNil(mockNotificationService.lastShownNotification?.metadata?.emoji)
 
         await mockDelayer.resumeNextSleep()
@@ -1068,7 +1083,10 @@ class MacroExecutorServiceTests: XCTestCase {
         // but since the mock overwrites lastShownNotification, we can only check the last one easily without expanding the mock.
         // However, we know there were 2 calls. Ideally we'd check both.
         // Let's rely on the fact that the last one is the "Stopped" one.
-        XCTAssertTrue(mockNotificationService.lastShownNotification?.title.contains("Stopped") ?? false)
+        XCTAssertEqual(
+            mockNotificationService.lastShownNotification?.title,
+            String(localized: "Stopped \(macro.name)")
+        )
         XCTAssertEqual(mockNotificationService.lastShownNotification?.duration, 1.5)
     }
     
@@ -1259,6 +1277,7 @@ class MacroExecutorServiceTests: XCTestCase {
         // Cancel
         sut.stopMacro(macro)
         await mockDelayer.resumeNextSleep()
+        await executionTask?.value
         
         // Then
         XCTAssertFalse(sut.isActive(macro))
@@ -1434,13 +1453,10 @@ class MacroExecutorServiceTests: XCTestCase {
         // Then — exactly one notification (the edge-limit one) despite persistence=.none
         XCTAssertEqual(mockNotificationService.showPopupCallCount, 1)
         XCTAssertEqual(mockNotificationService.lastShownNotification?.style, .warning)
-        XCTAssertTrue(
-            mockNotificationService.lastShownNotification?.subtitle?.contains("Cursor reached") ?? false,
-            "Subtitle should announce the triggering zone"
-        )
-        XCTAssertTrue(
-            mockNotificationService.lastShownNotification?.subtitle?.contains("top-left corner") ?? false,
-            "Subtitle should name the actual zone"
+        XCTAssertEqual(
+            mockNotificationService.lastShownNotification?.subtitle,
+            String(localized: "Cursor reached zone: \(EdgeZone.topLeft.displayName)"),
+            "Subtitle should announce the triggering zone and name the actual zone"
         )
     }
 
@@ -1467,18 +1483,207 @@ class MacroExecutorServiceTests: XCTestCase {
         XCTAssertEqual(mockEventPoster.mouseDownEvents.count, 2)
     }
 
+    // MARK: - Key Sequence Tests
+
+    func testKeySequence_PlaysOverlappingTimelineWithConfiguredOnlyModifiers() async {
+        mockPermissionService.hasAccessibilityPermissionSubject.send(true)
+        mockModifierMonitor.currentFlags = [.maskCommand]
+        let sut = createService()
+        let sequence = SequenceAction(steps: [
+            sequenceStep(key: "w", code: 13, modifiers: [.shift], start: 0, hold: 100),
+            sequenceStep(key: "d", code: 2, modifiers: [], start: 50, hold: 100)
+        ])
+        let macro = createTestMacro(action: AnyMacroAction(sequence), delay: 10, repeatCount: 1)
+
+        let task = await sut.executeMacro(macro)
+        await mockDelayer.waitAndResumeNextSleep() // deterministic initial delay
+        await mockDelayer.waitForSleeps(count: 2) // W down, waiting for D down
+
+        XCTAssertEqual(mockEventPoster.keyEventOrder.map(\.virtualKey), [13])
+        XCTAssertEqual(mockEventPoster.keyEventOrder[0].flags, [.maskShift])
+
+        await mockDelayer.resumeNextSleep()
+        await mockDelayer.waitForSleeps(count: 3) // D down, waiting for W up
+        XCTAssertEqual(mockEventPoster.keyEventOrder.map(\.virtualKey), [13, 2])
+        XCTAssertEqual(mockEventPoster.keyEventOrder[1].flags, [])
+
+        await mockDelayer.resumeNextSleep()
+        await mockDelayer.waitForSleeps(count: 4) // W up, waiting for D up
+        await mockDelayer.resumeNextSleep()
+        await task?.value
+
+        XCTAssertEqual(mockEventPoster.keyEventOrder.map(\.virtualKey), [13, 2, 13, 2])
+        XCTAssertEqual(mockEventPoster.keyEventOrder.map(\.isDown), [true, true, false, false])
+    }
+
+    func testKeySequence_AtSameTimePostsKeyUpBeforeKeyDown() async {
+        mockPermissionService.hasAccessibilityPermissionSubject.send(true)
+        let sut = createService()
+        let sequence = SequenceAction(steps: [
+            sequenceStep(key: "a", code: 0, start: 0, hold: 100),
+            sequenceStep(key: "b", code: 11, start: 100, hold: 20)
+        ])
+        let macro = createTestMacro(action: AnyMacroAction(sequence), delay: 10, repeatCount: 1)
+
+        let task = await sut.executeMacro(macro)
+        await mockDelayer.waitAndResumeNextSleep()
+        await mockDelayer.waitAndResumeNextSleep()
+        await mockDelayer.waitForSleeps(count: 3)
+
+        XCTAssertEqual(mockEventPoster.keyEventOrder.map(\.virtualKey), [0, 0, 11])
+        XCTAssertEqual(mockEventPoster.keyEventOrder.map(\.isDown), [true, false, true])
+
+        await mockDelayer.resumeNextSleep()
+        await task?.value
+    }
+
+    func testKeySequence_CancellationReleasesHeldKeysExactlyOnce() async {
+        mockPermissionService.hasAccessibilityPermissionSubject.send(true)
+        let sut = createService()
+        let sequence = SequenceAction(steps: [
+            sequenceStep(key: "a", code: 0, modifiers: [.option], start: 0, hold: 500)
+        ])
+        let macro = createTestMacro(action: AnyMacroAction(sequence), delay: 10, repeatCount: 1)
+
+        let task = await sut.executeMacro(macro)
+        await mockDelayer.waitAndResumeNextSleep()
+        await mockDelayer.waitForSleeps(count: 2)
+        XCTAssertEqual(mockEventPoster.keyDownEvents.count, 1)
+
+        sut.stopMacro(macro)
+        await mockDelayer.resumeNextSleep()
+        await task?.value
+
+        XCTAssertEqual(mockEventPoster.keyUpEvents.count, 1)
+        XCTAssertEqual(mockEventPoster.keyUpEvents[0].virtualKey, 0)
+        XCTAssertEqual(mockEventPoster.keyUpEvents[0].flags, [.maskAlternate])
+    }
+
+    func testKeySequence_CancellationReleasesMultipleKeysInReversePressOrder() async {
+        mockPermissionService.hasAccessibilityPermissionSubject.send(true)
+        let sut = createService()
+        let sequence = SequenceAction(steps: [
+            sequenceStep(key: "a", code: 0, start: 0, hold: 500),
+            sequenceStep(key: "b", code: 11, start: 10, hold: 500)
+        ])
+        let macro = createTestMacro(action: AnyMacroAction(sequence), delay: 10, repeatCount: 1)
+
+        let task = await sut.executeMacro(macro)
+        await mockDelayer.waitAndResumeNextSleep()
+        await mockDelayer.waitAndResumeNextSleep()
+        await mockDelayer.waitForSleeps(count: 3)
+        XCTAssertEqual(mockEventPoster.keyDownEvents.map(\.virtualKey), [0, 11])
+
+        sut.stopMacro(macro)
+        await mockDelayer.resumeNextSleep()
+        await task?.value
+
+        XCTAssertEqual(mockEventPoster.keyUpEvents.map(\.virtualKey), [11, 0])
+    }
+
+    func testKeySequence_SleepFailureReleasesHeldKeysAndStopsRepeating() async {
+        mockPermissionService.hasAccessibilityPermissionSubject.send(true)
+        let sut = createService()
+        let sequence = SequenceAction(steps: [
+            sequenceStep(key: "a", code: 0, start: 0, hold: 500)
+        ])
+        let macro = createTestMacro(action: AnyMacroAction(sequence), delay: 10, repeatCount: -1)
+
+        let task = await sut.executeMacro(macro)
+        await mockDelayer.waitAndResumeNextSleep()
+        await mockDelayer.waitForSleeps(count: 2)
+        await mockDelayer.failNextSleep()
+        await task?.value
+
+        XCTAssertEqual(mockEventPoster.keyDownEvents.map(\.virtualKey), [0])
+        XCTAssertEqual(mockEventPoster.keyUpEvents.map(\.virtualKey), [0])
+        XCTAssertFalse(sut.isActive(macro))
+    }
+
+    func testKeySequence_RepeatsWholeSequenceAfterRepeatPause() async {
+        mockPermissionService.hasAccessibilityPermissionSubject.send(true)
+        let sut = createService()
+        let sequence = SequenceAction(
+            steps: [sequenceStep(key: "a", code: 0, start: 0, hold: 10)],
+            repeatPauseMilliseconds: 25
+        )
+        let macro = createTestMacro(action: AnyMacroAction(sequence), delay: 7, repeatCount: 2)
+
+        let task = await sut.executeMacro(macro)
+        await mockDelayer.waitAndResumeNextSleep() // initial 7 ms
+        await mockDelayer.waitAndResumeNextSleep() // first hold 10 ms
+        await mockDelayer.waitAndResumeNextSleep() // repeat pause 25 ms
+        await mockDelayer.waitAndResumeNextSleep() // second hold 10 ms
+        await task?.value
+
+        let sleeps = await mockDelayer.sleepCalls
+        XCTAssertEqual(sleeps, [7_000_000, 10_000_000, 25_000_000, 10_000_000])
+        XCTAssertEqual(mockEventPoster.keyDownEvents.count, 2)
+        XCTAssertEqual(mockEventPoster.keyUpEvents.count, 2)
+    }
+
+    func testKeySequence_RandomizesEveryPositiveTimelineIntervalNotInitialDelay() async {
+        mockPermissionService.hasAccessibilityPermissionSubject.send(true)
+        mockRandomProvider.randomValues = [1.5]
+        let sut = createService()
+        let sequence = SequenceAction(steps: [
+            sequenceStep(key: "a", code: 0, start: 20, hold: 30)
+        ])
+        let macro = createTestMacro(
+            action: AnyMacroAction(sequence),
+            delay: 10,
+            repeatCount: 1,
+            randomDelay: true,
+            randomDelayRange: 1.0...2.0
+        )
+
+        let task = await sut.executeMacro(macro)
+        await mockDelayer.waitAndResumeNextSleep()
+        await mockDelayer.waitAndResumeNextSleep()
+        await mockDelayer.waitAndResumeNextSleep()
+        await task?.value
+
+        let sleeps = await mockDelayer.sleepCalls
+        XCTAssertEqual(sleeps, [10_000_000, 30_000_000, 45_000_000])
+    }
+
+    func testExecutionBlockTokensComposeWithManualBlocking() {
+        let sut = createService()
+        sut.setExecutionBlocked(true)
+        let token = sut.acquireExecutionBlock()
+        sut.setExecutionBlocked(false)
+        XCTAssertTrue(sut.isExecutionBlocked)
+
+        sut.releaseExecutionBlock(token)
+        XCTAssertFalse(sut.isExecutionBlocked)
+    }
+
+    private func sequenceStep(
+        key: String,
+        code: UInt16,
+        modifiers: NSEvent.ModifierFlags = [],
+        start: Double,
+        hold: Double
+    ) -> SequenceStep {
+        SequenceStep(
+            startOffsetMilliseconds: start,
+            holdDurationMilliseconds: hold,
+            payload: .keyChord(KeyShortcut(key: key, modifiers: modifiers, keyCode: code))
+        )
+    }
+
     // MARK: - Helper Methods
 
     private func resetMocks() async {
-        await mockNotificationService.reset()
-        await mockSoundService.reset()
-        await mockPermissionService.reset()
-        await mockEventPoster.reset()
+        mockNotificationService.reset()
+        mockSoundService.reset()
+        mockPermissionService.reset()
+        mockEventPoster.reset()
         await mockDelayer.reset()
-        await mockScreenInfo.reset()
-        await mockMouseInfo.reset()
-        await mockRandomProvider.reset()
-        await mockModifierMonitor.reset()
+        mockScreenInfo.reset()
+        mockMouseInfo.reset()
+        mockRandomProvider.reset()
+        mockModifierMonitor.reset()
         mockClock.reset()
     }
 

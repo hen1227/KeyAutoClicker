@@ -141,8 +141,8 @@ final class SettingsViewModel: ObservableObject {
         let savePanel = NSSavePanel()
         savePanel.allowedContentTypes = [.json]
         savePanel.nameFieldStringValue = "KeyAutoClicker_Macros_\(Date().ISO8601Format()).json"
-        savePanel.title = "Export Macros"
-        savePanel.message = "Choose where to save your macros"
+        savePanel.title = String(localized: "Export Macros", comment: "Save panel title for exporting macros.")
+        savePanel.message = String(localized: "Choose where to save your macros", comment: "Save panel message for exporting macros.")
         
         savePanel.begin { [weak self] response in
             guard let self = self else { return }
@@ -174,8 +174,8 @@ final class SettingsViewModel: ObservableObject {
         openPanel.allowedContentTypes = [.json]
         openPanel.allowsMultipleSelection = false
         openPanel.canChooseDirectories = false
-        openPanel.title = "Import Macros"
-        openPanel.message = "Select a KeyAutoClicker macros file to import"
+        openPanel.title = String(localized: "Import Macros", comment: "Open panel title for importing macros.")
+        openPanel.message = String(localized: "Select a KeyAutoClicker macros file to import", comment: "Open panel message for importing macros.")
         
         openPanel.begin { [weak self] response in
             guard let self = self else { return }
@@ -251,8 +251,8 @@ final class SettingsViewModel: ObservableObject {
         
         // Show example notification
         notificationService.showPopup(
-            title: "Placement Changed",
-            subtitle: "Notifications will appear here",
+            title: String(localized: "Placement Changed", comment: "Preview notification title after notification placement changes."),
+            subtitle: String(localized: "Notifications will appear here", comment: "Preview notification subtitle after notification placement changes."),
             metadata: nil,
             style: .success,
             duration: 2.0,
@@ -268,8 +268,10 @@ final class SettingsViewModel: ObservableObject {
         
         // Show example notification
         notificationService.showPopup(
-            title: enabled ? "Compact Mode Enabled" : "Compact Mode Disabled",
-            subtitle: "This is how notifications will look",
+            title: enabled
+                ? String(localized: "Compact Mode Enabled", comment: "Preview notification title when compact notifications are enabled.")
+                : String(localized: "Compact Mode Disabled", comment: "Preview notification title when compact notifications are disabled."),
+            subtitle: String(localized: "This is how notifications will look", comment: "Preview notification subtitle after compact notification setting changes."),
             metadata: nil,
             style: .success,
             duration: 2.0,

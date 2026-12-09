@@ -8,7 +8,8 @@
 import SwiftUI
 import Combine
 
-class AppDelegate: NSObject, NSApplicationDelegate {
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate {
     
     // MARK: - Properties
     
@@ -16,19 +17,11 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     private var popoverController: NSPopover!
     private var statusBarHostingController: NSHostingController<StatusBarView>?
     private var cancellables = Set<AnyCancellable>()
-    private var hasFinishedLaunching = false
     
     // Services to be injected
     var macroExecutorService: MacroExecutorServiceProtocol?
     var macroService: MacroService?
     var appCoordinator: AppCoordinatorProtocol?
-    var permissionService: PermissionServiceProtocol? {
-        didSet {
-            if hasFinishedLaunching {
-                checkInitialPermissions()
-            }
-        }
-    }
     var settingsService: SettingsServiceProtocol? {
         didSet {
             setupSettingsBindings()
@@ -39,13 +32,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     
     func applicationDidFinishLaunching(_ notification: Notification) {
         setupStatusBar()
-        hasFinishedLaunching = true
-        checkInitialPermissions()
-        
-        if CommandLine.arguments.contains("--uitesting-show-main-window") {
-            NSApp.activate(ignoringOtherApps: true)
-            appCoordinator?.showMainWindow()
-        }
+
+        // Services and the main window are wired after the SwiftUI scene is created in
+        // KeyAutoClickerApp.setupAppDelegate(). Permission guidance is intentionally
+        // presented inside the main window instead of as a launch-blocking modal alert.
     }
     
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
@@ -62,6 +52,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     
     private func setupStatusBar() {
         statusBarItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        statusBarItem.isVisible = settingsService?.settings.showInMenuBar ?? false
         
         if let button = statusBarItem.button {
             let image = NSImage(named: "JustCursorTemplate")
@@ -139,37 +130,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
     
-    // MARK: - Permissions
-    
-    private func checkInitialPermissions() {
-        Task {
-            guard let permissionService = permissionService else { return }
-            
-            let hasPermission = await permissionService.hasAccessibilityPermission()
-            if !hasPermission {
-                await showPermissionAlert()
-            }
-        }
-    }
-    
-    @MainActor
-    private func showPermissionAlert() async {
-        let alert = NSAlert()
-        alert.messageText = "System Permissions Required"
-        alert.informativeText = """
-            KeyAutoClicker requires system access to perform custom clicking and typing actions.
-            
-            You'll be prompted to grant permission in System Settings.
-            """
-        alert.addButton(withTitle: "Grant Permission")
-        alert.addButton(withTitle: "Later")
-        
-        if alert.runModal() == .alertFirstButtonReturn {
-            await permissionService?.requestAccessibilityPermission()
-        }
-    }
     // MARK: - Status Bar Updates
     
+    @MainActor
     private func setupStatusBindings() {
         guard let macroExecutorService = macroExecutorService else { return }
         

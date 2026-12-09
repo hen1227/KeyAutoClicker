@@ -19,11 +19,7 @@ final class SoundService: ObservableObject, SoundServiceProtocol {
 
     // MARK: - Public Properties
 
-    let availableSounds = [
-        "No Sound", "Basso", "Blow", "Bottle", "Frog", "Funk",
-        "Glass", "Hero", "Morse", "Ping", "Pop", "Purr",
-        "Sosumi", "Submarine", "Tink"
-    ]
+    let availableSounds = SoundCatalog.availableSoundIDs
 
     /// Minimum interval between sound playbacks (≈ 13.3 Hz cap). Above this rate
     /// each new `play()` would cut off the previous one before it became audible;
@@ -62,7 +58,7 @@ final class SoundService: ObservableObject, SoundServiceProtocol {
         let resolvedVolume = customVolume ?? Float(settingsService.settings.soundVolume)
 
         // Check if we should play
-        guard resolvedVolume > 0, soundName != "No Sound", !soundName.isEmpty else {
+        guard resolvedVolume > 0, !SoundCatalog.isNoSound(soundName) else {
             return
         }
 
@@ -109,7 +105,7 @@ final class SoundService: ObservableObject, SoundServiceProtocol {
     
     func preloadSound(named soundName: String) async {
         // No async/await or MainActor.run needed, factory is synchronous
-        guard soundName != "No Sound", soundCache[soundName] == nil else {
+        guard !SoundCatalog.isNoSound(soundName), soundCache[soundName] == nil else {
             return
         }
         

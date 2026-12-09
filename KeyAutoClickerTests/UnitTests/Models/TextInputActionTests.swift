@@ -26,17 +26,21 @@ final class TextInputActionTests: XCTestCase {
 
     func testDescription_emptyText() {
         let action = TextInputAction()
-        XCTAssertEqual(action.description, "Type (empty)")
+        XCTAssertEqual(action.description, String(localized: "Type (empty)"))
     }
 
     func testDescription_shortText() {
         let action = TextInputAction(text: "hello")
-        XCTAssertEqual(action.description, "Type \"hello\"")
+        let preview = action.text
+        let suffix = ""
+        XCTAssertEqual(action.description, String(localized: "Type \"\(preview)\(suffix)\""))
     }
 
     func testDescription_longTextIsTruncated() {
         let action = TextInputAction(text: String(repeating: "a", count: 40))
-        XCTAssertTrue(action.description.hasSuffix("…\""))
+        let preview = action.text.prefix(30)
+        let suffix = "…"
+        XCTAssertEqual(action.description, String(localized: "Type \"\(preview)\(suffix)\""))
     }
 
     func testEncodeDecode_preservesAllFields() throws {

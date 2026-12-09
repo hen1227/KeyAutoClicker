@@ -8,8 +8,8 @@
 import Foundation
 import SwiftUI
 import Combine
-import ServiceManagement
 
+@MainActor
 protocol SettingsServiceProtocol {
     var settingsPublisher: Published<SettingsStruct>.Publisher { get }
     var settings: SettingsStruct { get }

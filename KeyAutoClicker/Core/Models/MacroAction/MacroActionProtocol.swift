@@ -20,6 +20,7 @@ enum MacroActionType: String, Codable {
     case mouseClick
     case keyPress
     case textInput
+    case keySequence
 
     // MARK: Additional Actions for future versions
 //    case sequence
@@ -27,6 +28,21 @@ enum MacroActionType: String, Codable {
 //    case mouseDrag
 //    case scroll
 //    case modifierFlags
+}
+
+extension MacroActionType {
+    var displayName: String {
+        switch self {
+        case .mouseClick:
+            return String(localized: "Mouse Click", comment: "Macro action type name.")
+        case .keyPress:
+            return String(localized: "Key Press", comment: "Macro action type name.")
+        case .textInput:
+            return String(localized: "Type Text", comment: "Macro action type name for typing a text block.")
+        case .keySequence:
+            return String(localized: "Key Sequence", comment: "Macro action type name for a timed sequence of keyboard chords.")
+        }
+    }
 }
 
 extension MacroAction {
@@ -38,6 +54,8 @@ extension MacroAction {
             return "keyboard"
         case .textInput:
             return "text.cursor"
+        case .keySequence:
+            return "keyboard.badge.ellipsis"
 
     // MARK: Additional Actions for future versions
 //        case .sequence:
@@ -61,11 +79,18 @@ enum ClickType: Int, Codable, CaseIterable, Identifiable {
     
     var id: Int { rawValue }
     
-    var description: String {
+    var displayName: String {
         switch self {
-        case .left: return "Left Click"
-        case .right: return "Right Click"
-        case .middle: return "Middle Click"
+        case .left:
+            return String(localized: "Left Click", comment: "Mouse button option.")
+        case .right:
+            return String(localized: "Right Click", comment: "Mouse button option.")
+        case .middle:
+            return String(localized: "Middle Click", comment: "Mouse button option.")
         }
+    }
+
+    var description: String {
+        displayName
     }
 }

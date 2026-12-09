@@ -10,6 +10,11 @@ import Foundation
 enum EdgeLimitBounds {
     static let minThreshold: Double = 1
     static let maxThreshold: Double = 200
+
+    static func clamp(_ threshold: Double) -> Double {
+        guard threshold.isFinite else { return minThreshold }
+        return min(max(threshold, minThreshold), maxThreshold)
+    }
 }
 
 enum EdgeZone: String, Equatable, Codable, CaseIterable {
@@ -24,14 +29,22 @@ enum EdgeZone: String, Equatable, Codable, CaseIterable {
 
     var displayName: String {
         switch self {
-        case .topLeft: return "top-left corner"
-        case .top: return "top edge"
-        case .topRight: return "top-right corner"
-        case .left: return "left edge"
-        case .right: return "right edge"
-        case .bottomLeft: return "bottom-left corner"
-        case .bottom: return "bottom edge"
-        case .bottomRight: return "bottom-right corner"
+        case .topLeft:
+            return String(localized: "top-left corner", comment: "Screen edge-limit zone name.")
+        case .top:
+            return String(localized: "top edge", comment: "Screen edge-limit zone name.")
+        case .topRight:
+            return String(localized: "top-right corner", comment: "Screen edge-limit zone name.")
+        case .left:
+            return String(localized: "left edge", comment: "Screen edge-limit zone name.")
+        case .right:
+            return String(localized: "right edge", comment: "Screen edge-limit zone name.")
+        case .bottomLeft:
+            return String(localized: "bottom-left corner", comment: "Screen edge-limit zone name.")
+        case .bottom:
+            return String(localized: "bottom edge", comment: "Screen edge-limit zone name.")
+        case .bottomRight:
+            return String(localized: "bottom-right corner", comment: "Screen edge-limit zone name.")
         }
     }
 }
@@ -85,7 +98,8 @@ struct EdgeLimits: Codable, Equatable, Hashable {
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         isEnabled = try container.decodeIfPresent(Bool.self, forKey: .isEnabled) ?? false
-        threshold = try container.decodeIfPresent(Double.self, forKey: .threshold) ?? 5.0
+        let decodedThreshold = try container.decodeIfPresent(Double.self, forKey: .threshold) ?? 5.0
+        threshold = EdgeLimitBounds.clamp(decodedThreshold)
         topLeft = try container.decodeIfPresent(Bool.self, forKey: .topLeft) ?? true
         top = try container.decodeIfPresent(Bool.self, forKey: .top) ?? true
         topRight = try container.decodeIfPresent(Bool.self, forKey: .topRight) ?? true

@@ -18,6 +18,9 @@ final class MacroEditorViewModel: ObservableObject {
     @Published var cpsInput: String = ""
     @Published var isEditingTiming: Bool = false
     @Published var timingLastEdited: Date = Date()
+    @Published private(set) var sequenceRecorderMode: KeySequenceRecorderMode = .idle
+    @Published private(set) var recordedSequenceSteps: [SequenceStep] = []
+    @Published private(set) var isPreviewingSequence = false
     
     // MARK: - Properties
     
@@ -29,6 +32,8 @@ final class MacroEditorViewModel: ObservableObject {
     private let soundService: SoundServiceProtocol
     private let notificationService: NotificationServiceProtocol
     private let edgeLimitsPreview: EdgeLimitsPreviewing
+    private let keySequenceRecorderService: KeySequenceRecorderServiceProtocol
+    private let executorService: MacroExecutorServiceProtocol
     private var shortcutsUpdateHandler: ((KeyShortcut) -> Void)?
     
     // MARK: - Computed Properties for Service Data
@@ -41,6 +46,8 @@ final class MacroEditorViewModel: ObservableObject {
     
     private var cancellables = Set<AnyCancellable>()
     private var timingDebounceTimer: Timer?
+    private var executionBlockToken: UUID?
+    private var previewMacro: Macro?
     
     // MARK: - Initialization
     
@@ -50,6 +57,8 @@ final class MacroEditorViewModel: ObservableObject {
         onComplete: ((Macro) async -> Void)? = nil,
         soundService: SoundServiceProtocol,
         notificationService: NotificationServiceProtocol,
+        keySequenceRecorderService: KeySequenceRecorderServiceProtocol,
+        executorService: MacroExecutorServiceProtocol,
         shortcutsUpdateHandler: ((KeyShortcut) -> Void)? = nil,
         edgeLimitsPreview: EdgeLimitsPreviewing? = nil
     ) {
@@ -58,6 +67,8 @@ final class MacroEditorViewModel: ObservableObject {
         self.onComplete = onComplete
         self.soundService = soundService
         self.notificationService = notificationService
+        self.keySequenceRecorderService = keySequenceRecorderService
+        self.executorService = executorService
         self.shortcutsUpdateHandler = shortcutsUpdateHandler
         // The default-arg value is evaluated in the caller's isolation context;
         // since `NoOpEdgeLimitsPreview` is `@MainActor`, instantiate it here in
@@ -67,12 +78,13 @@ final class MacroEditorViewModel: ObservableObject {
         setupInitialValues()
         setupBindings()
         setupEdgeLimitsPreview()
+        setupSequenceRecorderBindings()
     }
     
     // MARK: - Setup Methods
     
     private func setupInitialValues() {
-        delayInput = String(format: "%.0f", macro.delay)
+        delayInput = LocalizedFormat.decimal(macro.delay, maxFractionDigits: 0)
         cpsInput = formatCPS(delayMS: macro.delay)
     }
     
@@ -96,6 +108,22 @@ final class MacroEditorViewModel: ObservableObject {
             .dropFirst()
             .sink { [weak self] limits in
                 self?.edgeLimitsPreview.show(limits: limits)
+            }
+            .store(in: &cancellables)
+    }
+
+    private func setupSequenceRecorderBindings() {
+        keySequenceRecorderService.modePublisher
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] mode in
+                self?.sequenceRecorderMode = mode
+            }
+            .store(in: &cancellables)
+
+        keySequenceRecorderService.capturedStepsPublisher
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] steps in
+                self?.recordedSequenceSteps = steps
             }
             .store(in: &cancellables)
     }
@@ -124,7 +152,7 @@ final class MacroEditorViewModel: ObservableObject {
         timingLastEdited = Date()
         isEditingTiming = true
         
-        if let value = Double(newValue) {
+        if let value = LocalizedFormat.double(from: newValue) {
             macro.delay = value
             cpsInput = formatCPS(delayMS: value)
         }
@@ -135,19 +163,28 @@ final class MacroEditorViewModel: ObservableObject {
         timingLastEdited = Date()
         isEditingTiming = true
         
-        if let value = Double(newValue), value != 0 {
+        if let value = LocalizedFormat.double(from: newValue), value != 0 {
             macro.delay = 1000.0 / value
-            delayInput = String(format: "%.0f", macro.delay)
+            delayInput = LocalizedFormat.decimal(macro.delay, maxFractionDigits: 0)
         }
     }
     
     func finishTimingEdit() {
         isEditingTiming = false
+
+        if macro.action.base.type == .keySequence {
+            if !macro.delay.isFinite || macro.delay < 1 {
+                macro.delay = 100
+            }
+            delayInput = LocalizedFormat.decimal(macro.delay, maxFractionDigits: 0)
+            cpsInput = formatCPS(delayMS: macro.delay)
+            return
+        }
         
         // Clamp CPS to between 0.00001 and 30
         guard macro.delay.isFinite, macro.delay > 0 else {
             macro.delay = 1000.0 / 30.0
-            delayInput = String(format: "%.0f", macro.delay)
+            delayInput = LocalizedFormat.decimal(macro.delay, maxFractionDigits: 0)
             cpsInput = formatCPS(delayMS: macro.delay)
             return
         }
@@ -156,7 +193,7 @@ final class MacroEditorViewModel: ObservableObject {
         let clampedCPS = max(min(currentCPS, 30), 0.00001)
         macro.delay = 1000.0 / clampedCPS
         
-        delayInput = String(format: "%.0f", macro.delay)
+        delayInput = LocalizedFormat.decimal(macro.delay, maxFractionDigits: 0)
         cpsInput = formatCPS(delayMS: macro.delay)
     }
     
@@ -169,6 +206,13 @@ final class MacroEditorViewModel: ObservableObject {
     }
     
     func save() async {
+        if keySequenceRecorderService.mode == .continuous {
+            stopSequenceRecording()
+        } else if keySequenceRecorderService.mode != .idle {
+            keySequenceRecorderService.cancelRecording()
+            endCaptureSession()
+        }
+        stopSequencePreview()
         finishTimingEdit()
         await onComplete?(macro)
     }
@@ -234,6 +278,202 @@ final class MacroEditorViewModel: ObservableObject {
         macro.action = AnyMacroAction(action)
     }
 
+    // MARK: - Key Sequence Action Methods
+
+    var sequenceAction: SequenceAction? {
+        macro.action.base as? SequenceAction
+    }
+
+    var orderedSequenceSteps: [SequenceStep] {
+        sequenceAction?.chronologicallyOrderedSteps ?? []
+    }
+
+    func startSequenceRecording() {
+        guard keySequenceRecorderService.mode == .idle else { return }
+        beginCaptureSession()
+        keySequenceRecorderService.startContinuousRecording()
+    }
+
+    func stopSequenceRecording() {
+        guard keySequenceRecorderService.mode == .continuous else { return }
+        let captured = keySequenceRecorderService.stopRecording()
+        appendRecordedSequenceSteps(captured)
+        endCaptureSession()
+    }
+
+    func addSequenceKey() {
+        guard keySequenceRecorderService.mode == .idle else { return }
+        beginCaptureSession()
+        keySequenceRecorderService.startSingleCapture { [weak self] capturedStep in
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                self.appendSingleSequenceStep(capturedStep)
+                self.endCaptureSession()
+            }
+        }
+    }
+
+    func replaceSequenceKey(stepID: UUID) {
+        guard keySequenceRecorderService.mode == .idle else { return }
+        beginCaptureSession()
+        keySequenceRecorderService.startSingleCapture { [weak self] capturedStep in
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                self.updateSequenceAction { action in
+                    guard let index = action.steps.firstIndex(where: { $0.id == stepID }) else { return }
+                    action.steps[index].payload = capturedStep.payload
+                }
+                self.endCaptureSession()
+            }
+        }
+    }
+
+    func clearSequenceSteps() {
+        updateSequenceAction { $0.steps.removeAll() }
+    }
+
+    func deleteSequenceStep(id: UUID) {
+        updateSequenceAction { action in
+            action.steps.removeAll { $0.id == id }
+        }
+    }
+
+    func updateSequenceStepStart(id: UUID, milliseconds: Double) {
+        updateSequenceAction { action in
+            guard let index = action.steps.firstIndex(where: { $0.id == id }) else { return }
+            action.steps[index].startOffsetMilliseconds = max(0, milliseconds)
+        }
+    }
+
+    func updateSequenceStepHold(id: UUID, milliseconds: Double) {
+        updateSequenceAction { action in
+            guard let index = action.steps.firstIndex(where: { $0.id == id }) else { return }
+            action.steps[index].holdDurationMilliseconds = max(1, milliseconds)
+        }
+    }
+
+    func updateSequenceRepeatPause(_ milliseconds: Double) {
+        updateSequenceAction { action in
+            action.repeatPauseMilliseconds = max(0, milliseconds)
+        }
+    }
+
+    func updateSequenceInitialDelay(_ milliseconds: Double) {
+        macro.delay = max(1, milliseconds)
+        delayInput = LocalizedFormat.decimal(macro.delay, maxFractionDigits: 0)
+    }
+
+    func moveSequenceStep(_ draggedID: UUID, before targetID: UUID) {
+        guard draggedID != targetID else { return }
+        updateSequenceAction { action in
+            var ordered = action.chronologicallyOrderedSteps
+            let timeSlots = ordered.map(\.startOffsetMilliseconds)
+            guard let sourceIndex = ordered.firstIndex(where: { $0.id == draggedID }),
+                  let targetIndex = ordered.firstIndex(where: { $0.id == targetID }) else { return }
+
+            let moved = ordered.remove(at: sourceIndex)
+            let insertionIndex = min(targetIndex, ordered.count)
+            ordered.insert(moved, at: insertionIndex)
+            for index in ordered.indices {
+                ordered[index].startOffsetMilliseconds = timeSlots[index]
+            }
+            action.steps = ordered
+        }
+    }
+
+    func toggleSequencePreview() async {
+        if isPreviewingSequence {
+            stopSequencePreview()
+            return
+        }
+
+        guard macro.isValid, sequenceRecorderMode == .idle else { return }
+
+        var preview = macro
+        preview.id = UUID()
+        preview.isEnabled = true
+        preview.keyShortcut = .never
+        preview.repeatCount = 1
+        preview.notificationPersistence = .none
+        preview.soundOnStart = SoundCatalog.noSoundID
+        preview.soundOnClick = SoundCatalog.noSoundID
+
+        guard let task = await executorService.executeMacro(preview) else { return }
+        previewMacro = preview
+        isPreviewingSequence = true
+
+        Task { [weak self] in
+            await task.value
+            await MainActor.run {
+                guard self?.previewMacro?.id == preview.id else { return }
+                self?.previewMacro = nil
+                self?.isPreviewingSequence = false
+            }
+        }
+    }
+
+    func stopSequencePreview() {
+        if let previewMacro, executorService.isActive(previewMacro) {
+            executorService.stopMacro(previewMacro)
+        }
+        previewMacro = nil
+        isPreviewingSequence = false
+    }
+
+    func cleanupSequenceSession() {
+        if keySequenceRecorderService.mode != .idle {
+            keySequenceRecorderService.cancelRecording()
+        }
+        endCaptureSession()
+        stopSequencePreview()
+    }
+
+    private func updateSequenceAction(_ update: (inout SequenceAction) -> Void) {
+        guard var action = sequenceAction else { return }
+        update(&action)
+        macro.action = AnyMacroAction(action)
+    }
+
+    private func appendRecordedSequenceSteps(_ captured: [SequenceStep]) {
+        guard !captured.isEmpty else { return }
+        updateSequenceAction { action in
+            let appendStart = action.steps.isEmpty
+                ? 0
+                : action.totalDurationMilliseconds + SequenceAction.defaultAppendGapMilliseconds
+            let firstStart = captured.map(\.startOffsetMilliseconds).min() ?? 0
+            action.steps.append(contentsOf: captured.map { step in
+                var rebased = step
+                rebased.startOffsetMilliseconds = appendStart + step.startOffsetMilliseconds - firstStart
+                return rebased
+            })
+        }
+    }
+
+    private func appendSingleSequenceStep(_ capturedStep: SequenceStep) {
+        updateSequenceAction { action in
+            let start = action.steps.isEmpty
+                ? 0
+                : action.totalDurationMilliseconds + SequenceAction.defaultAppendGapMilliseconds
+            var step = capturedStep
+            step.startOffsetMilliseconds = start
+            step.holdDurationMilliseconds = SequenceAction.defaultHoldDurationMilliseconds
+            action.steps.append(step)
+        }
+    }
+
+    private func beginCaptureSession() {
+        stopSequencePreview()
+        if executionBlockToken == nil {
+            executionBlockToken = executorService.acquireExecutionBlock()
+        }
+    }
+
+    private func endCaptureSession() {
+        guard let token = executionBlockToken else { return }
+        executorService.releaseExecutionBlock(token)
+        executionBlockToken = nil
+    }
+
     // MARK: - Edge Limit Methods
 
     var edgeLimitsEnabledBinding: Binding<Bool> {
@@ -263,7 +503,7 @@ final class MacroEditorViewModel: ObservableObject {
         Binding(
             get: {
                 if !self.isEditingTiming {
-                    return String(format: "%.0f", self.macro.delay)
+                    return LocalizedFormat.decimal(self.macro.delay, maxFractionDigits: 0)
                 }
                 return self.delayInput
             },
@@ -275,7 +515,7 @@ final class MacroEditorViewModel: ObservableObject {
         Binding(
             get: {
                 if !self.isEditingTiming {
-                    return String(format: "%.2f", 1000.0 / self.macro.delay)
+                    return LocalizedFormat.decimal(1000.0 / self.macro.delay, minFractionDigits: 2, maxFractionDigits: 2)
                 }
                 return self.cpsInput
             },
@@ -300,18 +540,17 @@ final class MacroEditorViewModel: ObservableObject {
     var notificationDescription: String {
         switch macro.notificationPersistence {
         case .none:
-            return "No popups will be shown"
+            return String(localized: "No popups will be shown", comment: "Notification setting description when no macro notifications are shown.")
         case .startAndEnd:
-            return "Will show a popup when the macro starts and stops"
+            return String(localized: "Will show a popup when the macro starts and stops", comment: "Notification setting description for start/end notifications.")
         case .whileRunning:
-            return "Will show a popup the entire time the macro is running"
+            return String(localized: "Will show a popup the entire time the macro is running", comment: "Notification setting description for while-running notifications.")
         }
     }
     
     // MARK: - Private Methods
     
     private func formatCPS(delayMS: Double) -> String {
-        let cps = 1000.0 / delayMS
-        return String(format: "%.2f", cps)
+        LocalizedFormat.decimal(1000.0 / delayMS, minFractionDigits: 2, maxFractionDigits: 2)
     }
 }

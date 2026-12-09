@@ -7,7 +7,8 @@
 
 import AppKit
 
-class InputListener: InputListenerProtocol {
+@MainActor
+final class InputListener: InputListenerProtocol {
     var monitor: Any?
     var localMonitor: Any?
     var shortcuts: [(KeyShortcut, () -> Void)] = []

@@ -47,7 +47,7 @@ struct KeyShortcutButton: View {
 
     private var displayText: String {
         if viewModel.isRecording {
-            return "Press any key…"
+            return String(localized: "Press any key…", comment: "Shortcut recorder prompt.")
         } else {
             return shortcut.displayString
         }

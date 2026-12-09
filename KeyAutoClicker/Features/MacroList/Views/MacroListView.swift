@@ -9,6 +9,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct MacroListView: View {
+    @Environment(\.scenePhase) private var scenePhase
     @State private var isDropTargeted: Bool = false
     @State private var isShowingSupportModal = false
 
@@ -17,6 +18,7 @@ struct MacroListView: View {
     init(
         appCoordinator: AppCoordinatorProtocol,
         inputListener: InputListenerProtocol,
+        keySequenceRecorderService: KeySequenceRecorderServiceProtocol,
         macroService: MacroServiceProtocol,
         storageService: StorageServiceProtocol,
         executorService: MacroExecutorServiceProtocol,
@@ -36,6 +38,7 @@ struct MacroListView: View {
             soundService: soundService,
             supportPurchaseService: supportPurchaseService,
             inputListener: inputListener,
+            keySequenceRecorderService: keySequenceRecorderService,
             coordinator: appCoordinator
         )
 
@@ -55,7 +58,7 @@ struct MacroListView: View {
 
             // Main Content
             if viewModel.isLoading {
-                ProgressView("Loading macros...")
+                ProgressView("Loading macros…")
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(listBackground)
             } else if viewModel.macros.isEmpty {
@@ -99,6 +102,8 @@ struct MacroListView: View {
                     },
                     soundService: viewModel.soundService,
                     notificationService: viewModel.notificationService,
+                    keySequenceRecorderService: viewModel.keySequenceRecorderService,
+                    executorService: viewModel.executorService,
                     shortcutsUpdateHandler: { _ in }
                 )
             }
@@ -110,6 +115,12 @@ struct MacroListView: View {
             return true
         }
         .background(isDropTargeted ? Color.accentColor.opacity(0.15) : Color.clear)
+        .onChange(of: scenePhase) { _, newPhase in
+            guard newPhase == .active else { return }
+            Task {
+                await viewModel.refreshAccessibilityPermission()
+            }
+        }
     }
 
     // MARK: - Header
@@ -139,7 +150,7 @@ struct MacroListView: View {
                         .font(.title3)
                 }
                 .buttonStyle(.borderless)
-                .help("Settings")
+                .help(String(localized: "Settings", comment: "Help text for opening app settings."))
             }
         }
         .padding(.horizontal, 36)
@@ -163,18 +174,28 @@ struct MacroListView: View {
             }) {
                 Label("Auto Clicker", systemImage: "cursorarrow.click")
             }
+            .accessibilityIdentifier("Create Auto Clicker")
 
             Button(action: {
                 viewModel.createQuickMacro(type: .autoKeyPress)
             }) {
-                Label("Auto Key Presser", systemImage: "keyboard")
+                Label("Auto Key Press", systemImage: "keyboard")
             }
+            .accessibilityIdentifier("Create Auto Key Press")
 
             Button(action: {
                 viewModel.createQuickMacro(type: .textInput)
             }) {
                 Label("Type Text", systemImage: "text.cursor")
             }
+            .accessibilityIdentifier("Create Type Text")
+
+            Button(action: {
+                viewModel.createQuickMacro(type: .keySequence)
+            }) {
+                Label("Key Sequence", systemImage: "keyboard.badge.ellipsis")
+            }
+            .accessibilityIdentifier("Create Key Sequence")
 
             Divider()
 
@@ -183,8 +204,9 @@ struct MacroListView: View {
                     await viewModel.importMacros()
                 }
             }) {
-                Label("Import Macro...", systemImage: "square.and.arrow.down")
+                Label("Import Macro…", systemImage: "square.and.arrow.down")
             }
+            .accessibilityIdentifier("Import Macro")
         } label: {
             HStack(spacing: 4) {
                 Image(systemName: "plus")
@@ -199,23 +221,41 @@ struct MacroListView: View {
     // MARK: - Permission Warning
 
     private var permissionWarning: some View {
-        HStack {
-            Image(systemName: "exclamationmark.triangle.fill")
-                .foregroundColor(.yellow)
-            Text("System permission required to enable full functionality")
-                .font(.caption)
-            Spacer()
-            Button("Grant Permission") {
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: "hand.raised.fill")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(.orange)
+                .frame(width: 28, height: 28)
+                .background(.orange.opacity(0.14), in: Circle())
+
+            VStack(alignment: .leading, spacing: 3) {
+                Text(String(localized: "Accessibility access is required", comment: "Title of the non-modal accessibility permission callout."))
+                    .font(.callout.weight(.semibold))
+
+                Text(String(localized: "Enable KeyAutoClicker in System Settings > Privacy & Security > Accessibility so it can perform your macros.", comment: "Instructions in the accessibility permission callout."))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            Spacer(minLength: 12)
+
+            Button(String(localized: "Grant Access…", comment: "Button that starts the accessibility permission flow.")) {
                 Task {
                     await viewModel.requestAccessibilityPermission()
                 }
             }
             .buttonStyle(.bordered)
             .controlSize(.small)
+            .help(String(localized: "Open the macOS Accessibility permission controls", comment: "Help text for the accessibility permission button."))
+            .accessibilityIdentifier("Grant Accessibility Access")
         }
         .padding(.horizontal, 20)
-        .padding(.vertical, 8)
-        .background(Color.yellow.opacity(0.1))
+        .padding(.vertical, 10)
+        .background(Color.orange.opacity(0.08))
+        .overlay(alignment: .bottom) {
+            Divider()
+        }
     }
 
     // MARK: - Main Content
@@ -279,6 +319,7 @@ struct MacroListView: View {
             onCreateAutoClicker: { viewModel.createQuickMacro(type: .autoClicker) },
             onCreateAutoKeyPress: { viewModel.createQuickMacro(type: .autoKeyPress) },
             onCreateTextInput: { viewModel.createQuickMacro(type: .textInput) },
+            onCreateKeySequence: { viewModel.createQuickMacro(type: .keySequence) },
             onImport: {
                 Task {
                     await viewModel.importMacros()
@@ -296,7 +337,7 @@ struct MacroListView: View {
                     .font(.system(size: 8))
                     .foregroundColor(viewModel.hasActiveMacros ? .green : .gray)
                     .animation(viewModel.hasActiveMacros ? .easeInOut(duration: 0.8).repeatForever() : .default, value: viewModel.hasActiveMacros)
-                Text("\(viewModel.hasActiveMacros ? viewModel.activeMacroCount : 0) active")
+                Text(activeMacroCountText)
                     .font(.caption)
                     .foregroundColor(.secondary)
             }
@@ -356,8 +397,8 @@ struct MacroListView: View {
                     SupporterBadge(compact: true)
                 }
                 .buttonStyle(.plain)
-                .help("Supporter status")
-                .accessibilityLabel("Supporter status")
+                .help(String(localized: "Supporter status", comment: "Help text for the supporter status button."))
+                .accessibilityLabel(String(localized: "Supporter status", comment: "Accessibility label for the supporter status button."))
             } else {
                 SupportHeartButton {
                     presentSupportModal()
@@ -371,6 +412,14 @@ struct MacroListView: View {
         }) {
             supportModal
         }
+    }
+
+    private var activeMacroCountText: String {
+        let count = viewModel.hasActiveMacros ? viewModel.activeMacroCount : 0
+        if count == 1 {
+            return String(localized: "1 active macro", comment: "Bottom bar status when exactly one macro is active.")
+        }
+        return String(localized: "\(count) active macros", comment: "Bottom bar status when a number of macros other than one is active.")
     }
 
     private func presentSupportModal() {

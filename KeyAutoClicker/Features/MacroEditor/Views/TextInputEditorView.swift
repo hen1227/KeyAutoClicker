@@ -88,11 +88,13 @@ struct TextInputEditorView: View {
 
     private var statusText: String {
         if isUnconfigured {
-            return "No text entered — this macro will run but won't type anything."
+            return String(localized: "No text entered — this macro will run but won't type anything.", comment: "Text input macro status when no text is configured.")
         }
         let count = text.count
-        let unit = count == 1 ? "character" : "characters"
-        return "Will type \(count) \(unit) each time it runs."
+        if count == 1 {
+            return String(localized: "Will type 1 character each time it runs.", comment: "Text input macro status for exactly one character.")
+        }
+        return String(localized: "Will type \(count) characters each time it runs.", comment: "Text input macro status for a character count other than one.")
     }
 
     private var timingRow: some View {

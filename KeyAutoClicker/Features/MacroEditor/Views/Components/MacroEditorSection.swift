@@ -8,11 +8,11 @@
 import SwiftUI
 
 struct MacroEditorSection<Content: View>: View {
-    let title: String
+    let title: LocalizedStringKey
     let enabled: Binding<Bool>?
     let content: Content
 
-    init(_ title: String, enabled: Binding<Bool>? = nil, @ViewBuilder content: () -> Content) {
+    init(_ title: LocalizedStringKey, enabled: Binding<Bool>? = nil, @ViewBuilder content: () -> Content) {
         self.title = title
         self.enabled = enabled
         self.content = content()

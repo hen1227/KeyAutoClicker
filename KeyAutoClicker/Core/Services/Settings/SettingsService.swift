@@ -5,7 +5,6 @@
 //  Created by Henry Abrahamsen on 11/5/25.
 //
 
-import ServiceManagement
 import Combine
 import SwiftUI
 import OSLog
@@ -18,13 +17,16 @@ final class SettingsService: SettingsServiceProtocol {
     
     private let settingsKey = "appSettings_v1"
     private let policyEnforcer: ApplicationPolicyEnforcerProtocol
+    private let launchAtLoginManager: LaunchAtLoginManaging
     private let userDefaults: UserDefaults
 
     init(
         policyEnforcer: ApplicationPolicyEnforcerProtocol = ApplicationPolicyEnforcer(),
+        launchAtLoginManager: LaunchAtLoginManaging = SystemLaunchAtLoginManager(),
         userDefaults: UserDefaults = .standard
     ) {
         self.policyEnforcer = policyEnforcer
+        self.launchAtLoginManager = launchAtLoginManager
         self.userDefaults = userDefaults
         // Load from UserDefaults or set to default
         if let data = userDefaults.data(forKey: settingsKey),
@@ -41,22 +43,25 @@ final class SettingsService: SettingsServiceProtocol {
     // A single method to update and save settings
     func updateSettings(_ newSettings: SettingsStruct) {
         let previousSettings = self.settings
-        self.settings = newSettings
+        var appliedSettings = newSettings
+
+        if previousSettings.startWithSystem != newSettings.startWithSystem,
+           !configureLaunchAtLogin(newSettings.startWithSystem) {
+            appliedSettings.startWithSystem = previousSettings.startWithSystem
+        }
+
+        self.settings = appliedSettings
         
         // Save to UserDefaults
         do {
-            let data = try JSONEncoder().encode(newSettings)
+            let data = try JSONEncoder().encode(appliedSettings)
             self.userDefaults.set(data, forKey: settingsKey)
         } catch {
             Logger.settingsService.error("Failed to save settings: \(error, privacy: .public)")
         }
 
-        if previousSettings.showInDock != newSettings.showInDock {
-            configureActivationPolicy(showInDock: newSettings.showInDock)
-        }
-
-        if previousSettings.startWithSystem != newSettings.startWithSystem {
-            configureLaunchAtLogin(newSettings.startWithSystem)
+        if previousSettings.showInDock != appliedSettings.showInDock {
+            configureActivationPolicy(showInDock: appliedSettings.showInDock)
         }
     }
     
@@ -66,21 +71,15 @@ final class SettingsService: SettingsServiceProtocol {
 
     // MARK: - Logic / Side Effects
 
-    private func configureLaunchAtLogin(_ enable: Bool) {
+    @discardableResult
+    private func configureLaunchAtLogin(_ enable: Bool) -> Bool {
         do {
-            if enable {
-                try SMAppService.mainApp.register()
-                Logger.settingsService.info("Registered for launch at login.")
-            } else {
-                try SMAppService.mainApp.unregister()
-                Logger.settingsService.info("Unregistered from launch at login.")
-            }
+            try launchAtLoginManager.setEnabled(enable)
+            Logger.settingsService.info("Launch at login set to \(enable, privacy: .public).")
+            return true
         } catch {
             Logger.settingsService.error("Failed to update Launch at Login: \(error.localizedDescription, privacy: .public)")
-            // On failure, revert the published value so the UI is correct
-            DispatchQueue.main.async {
-                self.settings.startWithSystem = !enable
-            }
+            return false
         }
     }
     

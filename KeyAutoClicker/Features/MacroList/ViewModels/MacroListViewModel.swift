@@ -43,6 +43,7 @@ final class MacroListViewModel: ObservableObject {
     let supportPurchaseService: SupportPurchaseServiceProtocol
     
     private let inputListener: InputListenerProtocol
+    let keySequenceRecorderService: KeySequenceRecorderServiceProtocol
     private let coordinator: AppCoordinatorProtocol
     
     // MARK: - Cancellables
@@ -64,12 +65,12 @@ final class MacroListViewModel: ObservableObject {
     }
     
     var errorAlertMessage: String {
-        errorMessage ?? "An error occurred"
+        errorMessage ?? String(localized: "An error occurred", comment: "Generic error alert message.")
     }
     
     init(
         macroService: MacroServiceProtocol,
-        settingsService: SettingsServiceProtocol = SettingsService(),
+        settingsService: SettingsServiceProtocol? = nil,
         storageService: StorageServiceProtocol,
         executorService: MacroExecutorServiceProtocol,
         permissionService: PermissionServiceProtocol,
@@ -77,10 +78,11 @@ final class MacroListViewModel: ObservableObject {
         soundService: SoundServiceProtocol,
         supportPurchaseService: SupportPurchaseServiceProtocol,
         inputListener: InputListenerProtocol,
+        keySequenceRecorderService: KeySequenceRecorderServiceProtocol,
         coordinator: AppCoordinatorProtocol
     ) {
         self.macroService = macroService
-        self.settingsService = settingsService
+        self.settingsService = settingsService ?? SettingsService()
         self.storageService = storageService
         self.executorService = executorService
         self.permissionService = permissionService
@@ -88,6 +90,7 @@ final class MacroListViewModel: ObservableObject {
         self.soundService = soundService
         self.supportPurchaseService = supportPurchaseService
         self.inputListener = inputListener
+        self.keySequenceRecorderService = keySequenceRecorderService
         self.coordinator = coordinator
         self.supportPurchaseState = supportPurchaseService.state
         
@@ -273,20 +276,27 @@ final class MacroListViewModel: ObservableObject {
         switch type {
         case .autoClicker:
             newMacro = Macro(
-                name: "Auto Clicker",
+                name: String(localized: "Auto Clicker", comment: "Default macro name for an auto-clicker macro."),
                 action: AnyMacroAction(MouseClickAction())
             )
         case .autoKeyPress:
             newMacro = Macro(
-                name: "Auto Key Press",
+                name: String(localized: "Auto Key Press", comment: "Default macro name for an automatic key press macro."),
                 action: AnyMacroAction(KeyPressAction())
             )
         case .textInput:
             var macro = Macro(
-                name: "Type Text",
+                name: String(localized: "Type Text", comment: "Default macro name for a text input macro."),
                 action: AnyMacroAction(TextInputAction())
             )
             // Text input is single-shot — typing the body 20× isn't useful.
+            macro.repeatCount = 1
+            newMacro = macro
+        case .keySequence:
+            var macro = Macro(
+                name: String(localized: "Key Sequence", comment: "Default macro name for a timed key sequence."),
+                action: AnyMacroAction(SequenceAction())
+            )
             macro.repeatCount = 1
             newMacro = macro
         }
@@ -374,7 +384,7 @@ final class MacroListViewModel: ObservableObject {
         do {
             try await macroService.exportMacro(macro, to: url)
         } catch {
-            errorMessage = "Failed to export: \(error.localizedDescription)"
+            errorMessage = String(localized: "Failed to export: \(error.localizedDescription)", comment: "Error message shown when exporting one macro fails.")
         }
     }
     
@@ -384,7 +394,7 @@ final class MacroListViewModel: ObservableObject {
         do {
             try await macroService.exportAllMacros(to: url)
         } catch {
-            errorMessage = "Failed to export: \(error.localizedDescription)"
+            errorMessage = String(localized: "Failed to export: \(error.localizedDescription)", comment: "Error message shown when exporting macros fails.")
         }
     }
     
@@ -397,7 +407,7 @@ final class MacroListViewModel: ObservableObject {
             try data.write(to: fileURL)
             return fileURL
         } catch {
-            errorMessage = "Failed to create temp file: \(error.localizedDescription)"
+            errorMessage = String(localized: "Failed to create temp file: \(error.localizedDescription)", comment: "Error message shown when creating a temporary export file fails.")
             return nil
         }
     }
@@ -417,7 +427,11 @@ final class MacroListViewModel: ObservableObject {
                             } else if let url = object {
                                 continuation.resume(returning: url)
                             } else {
-                                continuation.resume(throwing: NSError(domain: "MacroListViewModel", code: 0, userInfo: [NSLocalizedDescriptionKey: "Failed to load URL"]))
+                                continuation.resume(throwing: NSError(
+                                    domain: "MacroListViewModel",
+                                    code: 0,
+                                    userInfo: [NSLocalizedDescriptionKey: String(localized: "Failed to load URL", comment: "Error description when a dropped file URL cannot be loaded.")]
+                                ))
                             }
                         }
                     }
@@ -468,7 +482,7 @@ final class MacroListViewModel: ObservableObject {
                 try await macroService.importFromURL(url)
             } catch {
                 await MainActor.run {
-                    errorMessage = "Failed to import \(url.lastPathComponent): \(error.localizedDescription)"
+                    errorMessage = String(localized: "Failed to import \(url.lastPathComponent): \(error.localizedDescription)", comment: "Error message shown when importing a macro file fails. The first variable is a file name.")
                 }
             }
             // always balance the startAccessingSecurityScopedResource
@@ -485,6 +499,10 @@ final class MacroListViewModel: ObservableObject {
     func requestAccessibilityPermission() async {
         await permissionService.requestAccessibilityPermission()
     }
+
+    func refreshAccessibilityPermission() async {
+        await permissionService.refreshPermissionStatus()
+    }
 }
 
 // MARK: - Supporting Types
@@ -493,4 +511,5 @@ enum QuickMacroType {
     case autoClicker
     case autoKeyPress
     case textInput
+    case keySequence
 }

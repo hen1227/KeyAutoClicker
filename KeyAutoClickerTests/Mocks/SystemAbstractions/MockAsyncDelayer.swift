@@ -122,6 +122,18 @@ actor MockAsyncDelayer: AsyncDelayer {
         continuation.resume()
         return true
     }
+
+    /// Fails the oldest sleeping task. Useful for verifying cleanup paths that
+    /// must run even when the underlying timing primitive throws.
+    @discardableResult
+    func failNextSleep() -> Bool {
+        guard !continuations.isEmpty else {
+            return false
+        }
+        let continuation = continuations.removeFirst()
+        continuation.resume(throwing: CancellationError())
+        return true
+    }
     
     /// Waits for a sleep to be requested, then resumes it.
     /// This is the most common pattern in tests.

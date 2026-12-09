@@ -20,6 +20,7 @@ struct MacroRowView: View {
             parentViewModel: parentViewModel,
             macroService: parentViewModel.macroService,
             executorService: parentViewModel.executorService,
+            keySequenceRecorderService: parentViewModel.keySequenceRecorderService,
             notificationService: parentViewModel.notificationService,
             soundService: parentViewModel.soundService
         )
@@ -95,6 +96,8 @@ struct MacroRowView: View {
                     },
                     soundService: viewModel.soundService,
                     notificationService: viewModel.notificationService,
+                    keySequenceRecorderService: viewModel.keySequenceRecorderService,
+                    executorService: viewModel.executorService,
                     shortcutsUpdateHandler: {_ in }
                 )
             }
@@ -113,7 +116,7 @@ struct MacroRowView: View {
         } message: {
             Text(viewModel.deleteAlertMessage)
         }
-        .onChange(of: macro) { newValue in
+        .onChange(of: macro) { _, newValue in
             viewModel.macro = newValue
         }
     }
@@ -194,7 +197,7 @@ struct MacroRowView: View {
             VStack(spacing: 12) {
                 // Trigger
                 HStack(spacing: 6) {
-                    if viewModel.shortcutDescription != "No Shortcut" {
+                    if !viewModel.macro.keyShortcut.isNever {
                         Text("\(viewModel.macro.keyShortcut.displayString)")
                             .font(.callout)
                             .foregroundColor(.primary)
@@ -228,8 +231,10 @@ struct MacroRowView: View {
                     }
                 }
                 .controlSize(.regular)
-                .disabled(!viewModel.macro.isEnabled && !viewModel.isActive)
-                .help(viewModel.isActive ? "Stop macro" : "Start macro")
+                .disabled(!viewModel.canRun && !viewModel.isActive)
+                .help(viewModel.isActive
+                      ? String(localized: "Stop macro", comment: "Help text for stopping one macro.")
+                      : String(localized: "Start macro", comment: "Help text for starting one macro."))
                 .accessibilityIdentifier("RunStop Button")
             }
 
@@ -265,9 +270,15 @@ struct MacroRowView: View {
                 )
         }
         .buttonStyle(.plain)
-        .help(viewModel.macro.isEnabled ? "Disable macro" : "Enable macro")
-        .accessibilityLabel(viewModel.macro.isEnabled ? "Disable macro" : "Enable macro")
-        .accessibilityValue(viewModel.macro.isEnabled ? "Enabled" : "Disabled")
+        .help(viewModel.macro.isEnabled
+              ? String(localized: "Disable macro", comment: "Help text for disabling one macro.")
+              : String(localized: "Enable macro", comment: "Help text for enabling one macro."))
+        .accessibilityLabel(viewModel.macro.isEnabled
+                            ? String(localized: "Disable macro", comment: "Accessibility label for disabling one macro.")
+                            : String(localized: "Enable macro", comment: "Accessibility label for enabling one macro."))
+        .accessibilityValue(viewModel.macro.isEnabled
+                            ? String(localized: "Enabled", comment: "Accessibility value for an enabled macro.")
+                            : String(localized: "Disabled", comment: "Accessibility value for a disabled macro."))
         .accessibilityIdentifier("Enable Macro Button")
     }
 
@@ -283,7 +294,7 @@ struct MacroRowView: View {
                 .overlay(rowToolBorder)
         }
         .buttonStyle(.plain)
-        .help("Edit macro")
+        .help(String(localized: "Edit macro", comment: "Help text for editing one macro."))
         .accessibilityIdentifier("Edit Button")
     }
 
@@ -299,7 +310,7 @@ struct MacroRowView: View {
                 .overlay(rowToolBorder)
         }
         .buttonStyle(.plain)
-        .help("Delete macro")
+        .help(String(localized: "Delete macro", comment: "Help text for deleting one macro."))
         .accessibilityIdentifier("Delete Button")
     }
 
@@ -362,10 +373,11 @@ struct MacroRowView: View {
                 await viewModel.toggleEnabled()
             }
         }) {
-            Label(
-                viewModel.macro.isEnabled ? "Disable" : "Enable",
-                systemImage: viewModel.macro.isEnabled ? "pause.fill" : "play.fill"
-            )
+            if viewModel.macro.isEnabled {
+                Label("Disable", systemImage: "pause.fill")
+            } else {
+                Label("Enable", systemImage: "play.fill")
+            }
         }
 
         Button(action: {

@@ -12,15 +12,18 @@ class MockNSEvent: NSEvent {
     private let mockKeyCode: UInt16
     private let mockCharacters: String?
     private let mockModifierFlags: NSEvent.ModifierFlags
+    private let mockIsARepeat: Bool
     
     init(type: NSEvent.EventType,
          keyCode: UInt16,
          charactersIgnoringModifiers: String?,
-         modifierFlags: NSEvent.ModifierFlags) {
+         modifierFlags: NSEvent.ModifierFlags,
+         isARepeat: Bool = false) {
         self.mockType = type
         self.mockKeyCode = keyCode
         self.mockCharacters = charactersIgnoringModifiers
         self.mockModifierFlags = modifierFlags
+        self.mockIsARepeat = isARepeat
         super.init()
     }
     
@@ -42,5 +45,9 @@ class MockNSEvent: NSEvent {
     
     override var modifierFlags: NSEvent.ModifierFlags {
         return mockModifierFlags
+    }
+
+    override var isARepeat: Bool {
+        mockIsARepeat
     }
 }

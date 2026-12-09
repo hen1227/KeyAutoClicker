@@ -3,6 +3,12 @@ import XCTest
 import AppKit
 
 final class KeyShortcutDisplayTests: XCTestCase {
+
+    func testEscapeUsesSymbolIncludingTheDefaultGlobalStopShortcut() {
+        XCTAssertEqual(KeyShortcut(key: "\u{001B}", modifiers: [.command], keyCode: 53).displayString, "⌘⎋")
+        XCTAssertEqual(SettingsStruct.default.effectiveGlobalStopShortcut.displayString, "⎋")
+        XCTAssertEqual(KeyShortcut(key: "Escape", modifiers: [], keyCode: 53).displayString, "⎋")
+    }
     
     func testDisplayStringUsesSymbolsForArrowKeys() {
         XCTAssertEqual(KeyShortcut(key: "\u{F700}", modifiers: [], keyCode: 126).displayString, "↑")
@@ -12,35 +18,46 @@ final class KeyShortcutDisplayTests: XCTestCase {
     }
     
     func testDisplayStringUsesReadableNamesForDeleteAndBackspace() {
-        XCTAssertEqual(KeyShortcut(key: "\u{0008}", modifiers: [], keyCode: 51).displayString, "[Backspace]")
-        XCTAssertEqual(KeyShortcut(key: "\u{007F}", modifiers: [], keyCode: 51).displayString, "[Delete]")
-        XCTAssertEqual(KeyShortcut(key: "\u{F728}", modifiers: [], keyCode: 117).displayString, "[Delete]")
+        let backspace = String(localized: "[Backspace]")
+        let delete = String(localized: "[Delete]")
+        XCTAssertEqual(KeyShortcut(key: "\u{0008}", modifiers: [], keyCode: 51).displayString, backspace)
+        XCTAssertEqual(KeyShortcut(key: "\u{007F}", modifiers: [], keyCode: 51).displayString, delete)
+        XCTAssertEqual(KeyShortcut(key: "\u{F728}", modifiers: [], keyCode: 117).displayString, delete)
     }
     
     func testDisplayStringUsesReadableNamesForNavigationKeys() {
-        XCTAssertEqual(KeyShortcut(key: "\u{F729}", modifiers: [], keyCode: 115).displayString, "[Home]")
-        XCTAssertEqual(KeyShortcut(key: "\u{F72B}", modifiers: [], keyCode: 119).displayString, "[End]")
-        XCTAssertEqual(KeyShortcut(key: "\u{F72C}", modifiers: [], keyCode: 116).displayString, "[Page Up]")
-        XCTAssertEqual(KeyShortcut(key: "\u{F72D}", modifiers: [], keyCode: 121).displayString, "[Page Down]")
+        let home = String(localized: "[Home]")
+        let end = String(localized: "[End]")
+        let pageUp = String(localized: "[Page Up]")
+        let pageDown = String(localized: "[Page Down]")
+        XCTAssertEqual(KeyShortcut(key: "\u{F729}", modifiers: [], keyCode: 115).displayString, home)
+        XCTAssertEqual(KeyShortcut(key: "\u{F72B}", modifiers: [], keyCode: 119).displayString, end)
+        XCTAssertEqual(KeyShortcut(key: "\u{F72C}", modifiers: [], keyCode: 116).displayString, pageUp)
+        XCTAssertEqual(KeyShortcut(key: "\u{F72D}", modifiers: [], keyCode: 121).displayString, pageDown)
     }
     
     func testDisplayStringUsesReadableNamesForWhitespaceAndEnterKeys() {
-        XCTAssertEqual(KeyShortcut(key: "\t", modifiers: [], keyCode: 48).displayString, "[Tab]")
-        XCTAssertEqual(KeyShortcut(key: "\n", modifiers: [], keyCode: 76).displayString, "[Enter]")
-        XCTAssertEqual(KeyShortcut(key: "\r", modifiers: [], keyCode: 36).displayString, "[Return]")
-        XCTAssertEqual(KeyShortcut(key: " ", modifiers: [], keyCode: 49).displayString, "[Space]")
+        let tab = String(localized: "[Tab]")
+        let enter = String(localized: "[Enter]")
+        let returnKey = String(localized: "[Return]")
+        let space = String(localized: "[Space]")
+        XCTAssertEqual(KeyShortcut(key: "\t", modifiers: [], keyCode: 48).displayString, tab)
+        XCTAssertEqual(KeyShortcut(key: "\n", modifiers: [], keyCode: 76).displayString, enter)
+        XCTAssertEqual(KeyShortcut(key: "\r", modifiers: [], keyCode: 36).displayString, returnKey)
+        XCTAssertEqual(KeyShortcut(key: " ", modifiers: [], keyCode: 49).displayString, space)
     }
     
     func testDisplayStringUsesReadableNameForClearKey() {
-        XCTAssertEqual(KeyShortcut(key: "\u{F739}", modifiers: [], keyCode: 71).displayString, "[Clear]")
+        let clear = String(localized: "[Clear]")
+        XCTAssertEqual(KeyShortcut(key: "\u{F739}", modifiers: [], keyCode: 71).displayString, clear)
     }
     
     func testDisplayStringFallsBackToNavigationKeyCode() {
         XCTAssertEqual(KeyShortcut(key: "Unmapped", modifiers: [.command], keyCode: 126).displayString, "⌘↑")
-        XCTAssertEqual(KeyShortcut(key: "Unmapped", modifiers: [.command], keyCode: 121).displayString, "⌘[Page Down]")
-        XCTAssertEqual(KeyShortcut(key: "Unmapped", modifiers: [.command], keyCode: 49).displayString, "⌘[Space]")
-        XCTAssertEqual(KeyShortcut(key: "Unmapped", modifiers: [.command], keyCode: 48).displayString, "⌘[Tab]")
-        XCTAssertEqual(KeyShortcut(key: "Unmapped", modifiers: [.command], keyCode: 71).displayString, "⌘[Clear]")
+        XCTAssertEqual(KeyShortcut(key: "Unmapped", modifiers: [.command], keyCode: 121).displayString, "⌘\(String(localized: "[Page Down]"))")
+        XCTAssertEqual(KeyShortcut(key: "Unmapped", modifiers: [.command], keyCode: 49).displayString, "⌘\(String(localized: "[Space]"))")
+        XCTAssertEqual(KeyShortcut(key: "Unmapped", modifiers: [.command], keyCode: 48).displayString, "⌘\(String(localized: "[Tab]"))")
+        XCTAssertEqual(KeyShortcut(key: "Unmapped", modifiers: [.command], keyCode: 71).displayString, "⌘\(String(localized: "[Clear]"))")
     }
     
     func testDisplayStringUppercasesSingleLettersRegardlessOfShift() {

@@ -56,9 +56,15 @@ struct MacroStatusRow: View {
     }
 
     private var statusText: String {
-        if isActive { return "Running" }
-        if !macro.isEnabled { return "Disabled" }
-        if !canRun { return "Incomplete" }
+        if isActive {
+            return String(localized: "Running", comment: "Status bar macro state.")
+        }
+        if !macro.isEnabled {
+            return String(localized: "Disabled", comment: "Status bar macro state.")
+        }
+        if !canRun {
+            return String(localized: "Incomplete", comment: "Status bar macro state when a macro cannot run yet.")
+        }
         return ""
     }
 }

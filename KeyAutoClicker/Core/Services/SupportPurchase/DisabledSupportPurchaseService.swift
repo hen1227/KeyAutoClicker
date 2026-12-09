@@ -37,7 +37,7 @@ final class DisabledSupportPurchaseService: ObservableObject, SupportPurchaseSer
     }
 
     private static let disabledMessage = SupportPurchaseMessage(
-        text: "Support purchases are temporarily disabled for local testing.",
+        text: String(localized: "Support purchases are temporarily disabled for local testing.", comment: "Support purchase status when StoreKit support is disabled in local builds."),
         style: .info
     )
 }

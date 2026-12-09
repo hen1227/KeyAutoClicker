@@ -21,6 +21,7 @@ struct KeyAutoClickerApp: App {
             MacroListView(
                 appCoordinator: appViewModel.appCoordinator,
                 inputListener: appViewModel.inputListener,
+                keySequenceRecorderService: appViewModel.keySequenceRecorderService,
                 macroService: appViewModel.macroService,
                 storageService: appViewModel.storageService,
                 executorService: appViewModel.macroExecutorService,
@@ -76,19 +77,28 @@ struct KeyAutoClickerApp: App {
     }
     
     private func setupAppDelegate() {
-        // Safely inject services into AppDelegate
-        guard appDelegate != nil else { return }
-        
-        
+        // Inject services into AppDelegate now that they exist. `appDelegate` (vended by
+        // @NSApplicationDelegateAdaptor) and every AppViewModel service below are
+        // non-optional, so the old `!= nil` checks here could never be false — they only
+        // produced the two "comparing non-optional to nil" compiler warnings and masked the
+        // fact that this method's setup always runs unconditionally.
         appDelegate.macroExecutorService = appViewModel.macroExecutorService
         appDelegate.macroService = appViewModel.macroService
-        appDelegate.permissionService = appViewModel.permissionService
         appDelegate.appCoordinator = appViewModel.appCoordinator
         appDelegate.settingsService = appViewModel.settingsService
-        
-        // Only setup status bar if services are available
-        if appViewModel.macroExecutorService != nil {
-            appDelegate.setupStatusBarView()
-        }
+
+        appDelegate.setupStatusBarView()
+
+        // Deterministically activate the app and bring the main window to front/key now
+        // that appCoordinator actually exists. showMainWindow() itself calls
+        // NSApp.activate(ignoringOtherApps:) before locating and keying the "main" window.
+        // This used to be attempted from AppDelegate.applicationDidFinishLaunching, gated
+        // behind --uitesting-show-main-window, but appCoordinator is always nil at that
+        // point (it's injected here, later) so that code path never actually ran —
+        // including during UI tests. Doing it unconditionally here also removes any
+        // reliance on macOS's implicit default activation-on-launch behavior, which is not
+        // guaranteed for every launch context (e.g. session/state restore, or being resumed
+        // in the background).
+        appViewModel.appCoordinator.showMainWindow()
     }
 }

@@ -11,6 +11,7 @@ extension Color {
         case .mouseClick: return .blue
         case .keyPress:   return .purple
         case .textInput:  return .teal
+        case .keySequence:return .indigo
         }
     }
 }

@@ -9,10 +9,27 @@ import SwiftUI
 
 struct QuickStartButton: View {
     let icon: String
-    let title: String
-    let description: String
+    let title: LocalizedStringKey
+    let description: LocalizedStringKey
+    let accessibilityID: String
     let color: Color
     let action: () -> Void
+
+    init(
+        icon: String,
+        title: LocalizedStringKey,
+        description: LocalizedStringKey,
+        accessibilityID: String,
+        color: Color,
+        action: @escaping () -> Void
+    ) {
+        self.icon = icon
+        self.title = title
+        self.description = description
+        self.accessibilityID = accessibilityID
+        self.color = color
+        self.action = action
+    }
 
     @State private var isHovered = false
 
@@ -83,6 +100,6 @@ struct QuickStartButton: View {
         }
         .buttonStyle(.plain)
         .onHover { isHovered = $0 }
-        .accessibilityIdentifier(title)
+        .accessibilityIdentifier(accessibilityID)
     }
 }

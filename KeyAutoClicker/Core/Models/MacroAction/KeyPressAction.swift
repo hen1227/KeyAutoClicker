@@ -13,11 +13,10 @@ struct KeyPressAction: MacroAction, Equatable {
     var name: String = "Key Press"
     var description: String {
         let stringValue = simulatedKey.displayString
-        var desc = "Press \"\(stringValue)\""
         if stringValue == " " {
-            desc = "Press Space"
+            return String(localized: "Press Space", comment: "Macro action description for pressing the space key.")
         }
-        return desc
+        return String(localized: "Press \"\(stringValue)\"", comment: "Macro action description for pressing a keyboard key.")
     }
     
     var type: MacroActionType { .keyPress }

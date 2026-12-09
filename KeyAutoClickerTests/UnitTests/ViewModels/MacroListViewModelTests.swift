@@ -25,6 +25,7 @@ final class MacroListViewModelTests: XCTestCase {
     var mockInputListener: MockInputListener!
     var mockCoordinator: MockAppCoordinator!
     var mockSettingsService: MockSettingsService!
+    var mockSequenceRecorder: MockKeySequenceRecorderService!
     var cancellables: Set<AnyCancellable>!
     
     // Custom error for testing
@@ -47,6 +48,7 @@ final class MacroListViewModelTests: XCTestCase {
         mockInputListener = MockInputListener()
         mockCoordinator = MockAppCoordinator()
         mockSettingsService = MockSettingsService()
+        mockSequenceRecorder = MockKeySequenceRecorderService()
         cancellables = Set<AnyCancellable>()
     }
     
@@ -66,6 +68,7 @@ final class MacroListViewModelTests: XCTestCase {
             mockInputListener?.reset()
             mockCoordinator?.reset()
             mockSettingsService = nil
+            mockSequenceRecorder = nil
             mockSupportPurchaseService = nil
             
             try await super.tearDown()
@@ -83,6 +86,7 @@ final class MacroListViewModelTests: XCTestCase {
             soundService: mockSoundService,
             supportPurchaseService: mockSupportPurchaseService,
             inputListener: mockInputListener,
+            keySequenceRecorderService: mockSequenceRecorder,
             coordinator: mockCoordinator
         )
     }
@@ -92,6 +96,7 @@ final class MacroListViewModelTests: XCTestCase {
             macro: macro,
             macroService: mockMacroService,
             executorService: mockExecutorService,
+            keySequenceRecorderService: mockSequenceRecorder,
             notificationService: mockNotificationService,
             soundService: mockSoundService
         )
@@ -473,7 +478,7 @@ final class MacroListViewModelTests: XCTestCase {
         
         // Then
         XCTAssertNotNil(sut.editingMacro)
-        XCTAssertEqual(sut.editingMacro?.name, "Auto Clicker")
+        XCTAssertEqual(sut.editingMacro?.name, String(localized: "Auto Clicker"))
         XCTAssertTrue(sut.editingMacro?.action.base is MouseClickAction)
         XCTAssertTrue(sut.showingEditor)
     }
@@ -487,8 +492,19 @@ final class MacroListViewModelTests: XCTestCase {
         
         // Then
         XCTAssertNotNil(sut.editingMacro)
-        XCTAssertEqual(sut.editingMacro?.name, "Auto Key Press")
+        XCTAssertEqual(sut.editingMacro?.name, String(localized: "Auto Key Press"))
         XCTAssertTrue(sut.editingMacro?.action.base is KeyPressAction)
+        XCTAssertTrue(sut.showingEditor)
+    }
+
+    func testCreateQuickMacro_KeySequenceStartsAsSingleRun() {
+        createSUT()
+
+        sut.createQuickMacro(type: .keySequence)
+
+        XCTAssertEqual(sut.editingMacro?.name, String(localized: "Key Sequence"))
+        XCTAssertTrue(sut.editingMacro?.action.base is SequenceAction)
+        XCTAssertEqual(sut.editingMacro?.repeatCount, 1)
         XCTAssertTrue(sut.showingEditor)
     }
     
@@ -690,8 +706,10 @@ final class MacroListViewModelTests: XCTestCase {
         XCTAssertEqual(mockCoordinator.presentExportDialogCallCount, 1)
         XCTAssertEqual(mockMacroService.exportMacroCallCount, 1)
         XCTAssertNotNil(sut.errorMessage)
-        XCTAssertTrue(sut.errorMessage?.contains("Failed to export") ?? false)
-        XCTAssertTrue(sut.errorMessage?.contains("Test error") ?? false)
+        XCTAssertEqual(
+            sut.errorMessage,
+            String(localized: "Failed to export: \(testError.localizedDescription)")
+        )
     }
     
     func testExportAllMacros_Success() async {
@@ -723,8 +741,10 @@ final class MacroListViewModelTests: XCTestCase {
         XCTAssertEqual(mockCoordinator.presentExportDialogCallCount, 1)
         XCTAssertEqual(mockMacroService.exportAllMacrosCallCount, 1)
         XCTAssertNotNil(sut.errorMessage)
-        XCTAssertTrue(sut.errorMessage?.contains("Failed to export") ?? false)
-        XCTAssertTrue(sut.errorMessage?.contains("Test error") ?? false)
+        XCTAssertEqual(
+            sut.errorMessage,
+            String(localized: "Failed to export: \(testError.localizedDescription)")
+        )
     }
     
     func testExportMacroToTempFile_Success() {
@@ -770,7 +790,8 @@ final class MacroListViewModelTests: XCTestCase {
         let rowViewModel = createRowViewModel(for: macro)
 
         // Then
-        XCTAssertEqual(rowViewModel.timingText, "200 chars/sec")
+        let compactValue = LocalizedFormat.decimal(200, maxFractionDigits: 2)
+        XCTAssertEqual(rowViewModel.timingText, String(localized: "\(compactValue) chars/sec"))
     }
 
     func testRowTimingText_ForTextInputMacroWithZeroDelay_ShowsNoDelay() {
@@ -782,7 +803,37 @@ final class MacroListViewModelTests: XCTestCase {
         let rowViewModel = createRowViewModel(for: macro)
 
         // Then
-        XCTAssertEqual(rowViewModel.timingText, "No delay")
+        XCTAssertEqual(rowViewModel.timingText, String(localized: "No delay"))
+    }
+
+    func testRowTimingText_ForKeySequenceUsesTimelineDuration() {
+        let sequence = SequenceAction(steps: [
+            SequenceStep(
+                startOffsetMilliseconds: 25,
+                holdDurationMilliseconds: 75,
+                payload: .keyChord(KeyShortcut(key: "a", modifiers: [], keyCode: 0))
+            )
+        ])
+        let macro = Macro(name: "Sequence", action: AnyMacroAction(sequence))
+
+        XCTAssertEqual(createRowViewModel(for: macro).timingText, String(localized: "100 ms"))
+    }
+
+    func testRowKeySequenceCannotRunUntilItHasAValidTimeline() {
+        let empty = Macro(name: "Sequence", action: AnyMacroAction(SequenceAction()))
+        XCTAssertFalse(createRowViewModel(for: empty).canRun)
+
+        let configured = Macro(
+            name: "Sequence",
+            action: AnyMacroAction(SequenceAction(steps: [
+                SequenceStep(
+                    startOffsetMilliseconds: 0,
+                    holdDurationMilliseconds: 50,
+                    payload: .keyChord(KeyShortcut(key: "a", modifiers: [], keyCode: 0))
+                )
+            ]))
+        )
+        XCTAssertTrue(createRowViewModel(for: configured).canRun)
     }
 
     // MARK: - Computed Properties Tests
@@ -842,7 +893,7 @@ final class MacroListViewModelTests: XCTestCase {
         createSUT()
         
         // Then
-        XCTAssertEqual(sut.errorAlertMessage, "An error occurred")
+        XCTAssertEqual(sut.errorAlertMessage, String(localized: "An error occurred"))
         
         // When
         sut.errorMessage = "Custom error"
@@ -873,5 +924,16 @@ final class MacroListViewModelTests: XCTestCase {
         
         // Then
         XCTAssertEqual(mockPermissionService.requestPermissionCallCount, 1)
+    }
+
+    func testRefreshAccessibilityPermission_CallsService() async {
+        // Given
+        createSUT()
+
+        // When
+        await sut.refreshAccessibilityPermission()
+
+        // Then
+        XCTAssertEqual(mockPermissionService.refreshPermissionStatusCallCount, 1)
     }
 }

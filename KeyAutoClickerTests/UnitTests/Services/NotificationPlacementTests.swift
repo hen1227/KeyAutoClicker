@@ -54,8 +54,6 @@ final class NotificationPlacementTests: XCTestCase {
         // Item height = 110
         // Max rows = 1040 / 110 = 9
         
-        let maxRows = 9
-        
         // Index 9 (10th item) should be in the next column (to the left for topRight)
         let pos9 = placement.calculatePosition(in: screenFrame, index: 9, windowSize: windowSize, spacing: spacing)
         

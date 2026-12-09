@@ -48,8 +48,8 @@ struct Macro: Identifiable, Codable, Equatable {
     var repeatCount: Int = 20 // -1 means indefinite
     
     // Sound
-    var soundOnClick: String = "No Sound"
-    var soundOnStart: String = "No Sound"
+    var soundOnClick: String = SoundCatalog.noSoundID
+    var soundOnStart: String = SoundCatalog.noSoundID
     
     // Notifications
     var notificationPersistence: NotificationPersistence = .whileRunning
@@ -64,7 +64,12 @@ struct Macro: Identifiable, Codable, Equatable {
         if action.base.type == .keyPress,
            let keyPressAction = action.base as? KeyPressAction,
            keyPressAction.simulatedKey.isNever {
-            return "No Action"
+            return String(localized: "No Action", comment: "Macro action description when no action has been configured.")
+        }
+        if action.base.type == .keySequence,
+           let sequenceAction = action.base as? SequenceAction,
+           sequenceAction.steps.isEmpty {
+            return String(localized: "No Keys", comment: "Macro action description when a key sequence is empty.")
         }
         return action.description
     }
@@ -80,7 +85,7 @@ struct Macro: Identifiable, Codable, Equatable {
     
     init(
         id: UUID = UUID(),
-        name: String = "New Macro",
+        name: String = String(localized: "New Macro", comment: "Default name for a newly created macro."),
         isEnabled: Bool = true,
         emoji: String = "",
         action: AnyMacroAction,
@@ -90,8 +95,8 @@ struct Macro: Identifiable, Codable, Equatable {
         randomDelayRange: ClosedRange<Double> = 0.9...1.1,
         repeatCount: Int = 20,
         notificationPersistence: NotificationPersistence = .whileRunning,
-        soundOnClick: String = "No Sound",
-        soundOnStart: String = "No Sound",
+        soundOnClick: String = SoundCatalog.noSoundID,
+        soundOnStart: String = SoundCatalog.noSoundID,
         edgeLimits: EdgeLimits = .default
     ) {
         self.id = id
@@ -105,8 +110,8 @@ struct Macro: Identifiable, Codable, Equatable {
         self.randomDelayRangeLowerBound = randomDelayRange.lowerBound
         self.randomDelayRangeUpperBound = randomDelayRange.upperBound
         self.repeatCount = repeatCount
-        self.soundOnClick = soundOnClick
-        self.soundOnStart = soundOnStart
+        self.soundOnClick = SoundCatalog.normalized(soundOnClick)
+        self.soundOnStart = SoundCatalog.normalized(soundOnStart)
         self.notificationPersistence = notificationPersistence
         self.edgeLimits = edgeLimits
     }
@@ -114,7 +119,7 @@ struct Macro: Identifiable, Codable, Equatable {
     init(action: AnyMacroAction) {
         self.init(
             id: UUID(),
-            name: "New Macro",
+            name: String(localized: "New Macro", comment: "Default name for a newly created macro."),
             isEnabled: true,
             action: action,
             shortcut: .never,
@@ -123,8 +128,8 @@ struct Macro: Identifiable, Codable, Equatable {
             randomDelayRange: 0.9...1.1,
             repeatCount: 20,
             notificationPersistence: .whileRunning,
-            soundOnClick: "No Sound",
-            soundOnStart: "No Sound"
+            soundOnClick: SoundCatalog.noSoundID,
+            soundOnStart: SoundCatalog.noSoundID
         )
     }
     
@@ -140,8 +145,8 @@ struct Macro: Identifiable, Codable, Equatable {
             randomDelayRange: 0.9...1.1,
             repeatCount: 20,
             notificationPersistence: .whileRunning,
-            soundOnClick: "No Sound",
-            soundOnStart: "No Sound"
+            soundOnClick: SoundCatalog.noSoundID,
+            soundOnStart: SoundCatalog.noSoundID
         )
     }
     
@@ -195,8 +200,8 @@ struct Macro: Identifiable, Codable, Equatable {
         if action.base is TextInputAction {
             repeatCount = 1
         }
-        soundOnClick = try container.decodeIfPresent(String.self, forKey: .soundOnClick) ?? "No Sound"
-        soundOnStart = try container.decodeIfPresent(String.self, forKey: .soundOnStart) ?? "No Sound"
+        soundOnClick = SoundCatalog.normalized(try container.decodeIfPresent(String.self, forKey: .soundOnClick))
+        soundOnStart = SoundCatalog.normalized(try container.decodeIfPresent(String.self, forKey: .soundOnStart))
         notificationPersistence = try container.decodeIfPresent(NotificationPersistence.self, forKey: .notificationPersistence) ?? .whileRunning
         edgeLimits = try container.decodeIfPresent(EdgeLimits.self, forKey: .edgeLimits) ?? .default
     }
@@ -229,7 +234,7 @@ extension Macro {
     func duplicate() -> Macro {
         var copy = self
         copy.id = UUID()
-        copy.name = "\(name) Copy"
+        copy.name = String(localized: "\(name) Copy", comment: "Default duplicated macro name.")
         return copy
     }
     
@@ -292,6 +297,13 @@ extension Macro {
             return false
         }
 
+        if self.action.base.type == .keySequence {
+            guard let sequenceAction = self.action.base as? SequenceAction,
+                  sequenceAction.isValid else {
+                return false
+            }
+        }
+
         return true
     }
     
@@ -300,22 +312,31 @@ extension Macro {
         var summary = [String]()
         
         // Action
-        summary.append("Action: \(actionDescription)")
+        summary.append(String(localized: "Action: \(actionDescription)", comment: "Macro configuration summary action row."))
         
         // Shortcut
         if !keyShortcut.isNever {
-            summary.append("Shortcut: \(keyShortcut.displayString)")
+            summary.append(String(localized: "Shortcut: \(keyShortcut.displayString)", comment: "Macro configuration summary shortcut row."))
         }
         
         // Delay/CPS
-        let cps = 1000.0 / max(1, delay)
-        summary.append("Speed: \(String(format: "%.2f", cps)) CPS")
+        if action.base.type == .keySequence {
+            summary.append(String(
+                localized: "Initial delay: \(LocalizedFormat.decimal(delay, maxFractionDigits: 0)) ms",
+                comment: "Macro configuration summary initial delay for a key sequence."
+            ))
+        } else {
+            let cps = 1000.0 / max(1, delay)
+            summary.append(String(localized: "Speed: \(LocalizedFormat.decimal(cps, minFractionDigits: 2, maxFractionDigits: 2)) CPS", comment: "Macro configuration summary speed row. CPS means clicks per second."))
+        }
         
         // Repeat
         if repeatCount == -1 {
-            summary.append("Repeat: Infinite")
+            summary.append(String(localized: "Repeat: Infinite", comment: "Macro configuration summary repeat row for unlimited repeats."))
+        } else if repeatCount == 1 {
+            summary.append(String(localized: "Repeat: 1 time", comment: "Macro configuration summary repeat row for exactly one repeat."))
         } else {
-            summary.append("Repeat: \(repeatCount) times")
+            summary.append(String(localized: "Repeat: \(repeatCount) times", comment: "Macro configuration summary repeat row for a finite repeat count other than one."))
         }
         
         return summary.joined(separator: " • ")

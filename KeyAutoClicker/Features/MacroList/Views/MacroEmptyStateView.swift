@@ -46,6 +46,7 @@ struct MacroEmptyStateView: View {
     let onCreateAutoClicker: () -> Void
     let onCreateAutoKeyPress: () -> Void
     let onCreateTextInput: () -> Void
+    let onCreateKeySequence: () -> Void
     let onImport: () -> Void
 
     var body: some View {
@@ -194,6 +195,7 @@ struct MacroEmptyStateView: View {
                 icon: "cursorarrow.click",
                 title: "Auto Clicker",
                 subtitle: "Automate mouse clicks",
+                accessibilityID: "Create Auto Clicker",
                 color: .blue,
                 action: onCreateAutoClicker
             )
@@ -201,6 +203,7 @@ struct MacroEmptyStateView: View {
                 icon: "keyboard",
                 title: "Auto Key Press",
                 subtitle: "Press keys repeatedly",
+                accessibilityID: "Create Auto Key Press",
                 color: .purple,
                 action: onCreateAutoKeyPress
             )
@@ -208,13 +211,23 @@ struct MacroEmptyStateView: View {
                 icon: "text.cursor",
                 title: "Type Text",
                 subtitle: "Type a block of text on trigger",
+                accessibilityID: "Create Type Text",
                 color: .orange,
                 action: onCreateTextInput
+            )
+            QuickStartRow(
+                icon: "keyboard.badge.ellipsis",
+                title: "Key Sequence",
+                subtitle: "Record a timed keyboard timeline",
+                accessibilityID: "Create Key Sequence",
+                color: .indigo,
+                action: onCreateKeySequence
             )
             QuickStartRow(
                 icon: "square.and.arrow.down",
                 title: "Import Macro",
                 subtitle: "Load a saved .json macro",
+                accessibilityID: "Import Macro",
                 color: .green,
                 action: onImport
             )
@@ -275,8 +288,9 @@ struct MacroEmptyStateView: View {
 
 private struct QuickStartRow: View {
     let icon: String
-    let title: String
-    let subtitle: String
+    let title: LocalizedStringKey
+    let subtitle: LocalizedStringKey
+    let accessibilityID: String
     let color: Color
     let action: () -> Void
 
@@ -309,7 +323,8 @@ private struct QuickStartRow: View {
                     Text(subtitle)
                         .font(.caption)
                         .foregroundColor(.secondary)
-                        .lineLimit(1)
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
 
                 Spacer(minLength: 0)
@@ -342,6 +357,6 @@ private struct QuickStartRow: View {
         }
         .buttonStyle(.plain)
         .onHover { isHovered = $0 }
-        .accessibilityIdentifier(title)
+        .accessibilityIdentifier(accessibilityID)
     }
 }

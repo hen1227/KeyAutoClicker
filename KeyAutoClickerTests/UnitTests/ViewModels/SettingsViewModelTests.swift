@@ -70,7 +70,7 @@ final class SettingsViewModelTests: XCTestCase {
         
         // Then
         XCTAssertEqual(mockNotificationService.showPopupCallCount, 1)
-        XCTAssertEqual(mockNotificationService.lastShownNotification?.title, "Placement Changed")
+        XCTAssertEqual(mockNotificationService.lastShownNotification?.title, String(localized: "Placement Changed"))
         XCTAssertEqual(mockNotificationService.lastSetPlacement, newPlacement)
     }
     
@@ -83,7 +83,7 @@ final class SettingsViewModelTests: XCTestCase {
         
         // Then
         XCTAssertEqual(mockNotificationService.showPopupCallCount, 1)
-        XCTAssertEqual(mockNotificationService.lastShownNotification?.title, "Compact Mode Enabled")
+        XCTAssertEqual(mockNotificationService.lastShownNotification?.title, String(localized: "Compact Mode Enabled"))
         
         // When
         mockNotificationService.reset()
@@ -91,7 +91,7 @@ final class SettingsViewModelTests: XCTestCase {
         
         // Then
         XCTAssertEqual(mockNotificationService.showPopupCallCount, 1)
-        XCTAssertEqual(mockNotificationService.lastShownNotification?.title, "Compact Mode Disabled")
+        XCTAssertEqual(mockNotificationService.lastShownNotification?.title, String(localized: "Compact Mode Disabled"))
     }
 
     func testResetAllSettings_ReappliesNotificationConfiguration() {

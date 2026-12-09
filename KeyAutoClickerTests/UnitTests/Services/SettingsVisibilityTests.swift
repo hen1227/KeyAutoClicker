@@ -8,10 +8,12 @@
 import XCTest
 @testable import KeyAutoClicker
 
-class SettingsVisibilityTests: XCTestCase {
+@MainActor
+final class SettingsVisibilityTests: XCTestCase {
     
     var service: SettingsService!
     var mockEnforcer: MockApplicationPolicyEnforcer!
+    var mockLaunchAtLoginManager: MockLaunchAtLoginManager!
     var mockDefaults: UserDefaults!
     
     override func setUp() {
@@ -21,14 +23,26 @@ class SettingsVisibilityTests: XCTestCase {
         mockDefaults.removePersistentDomain(forName: "SettingsVisibilityTests")
         
         mockEnforcer = MockApplicationPolicyEnforcer()
-        service = SettingsService(policyEnforcer: mockEnforcer, userDefaults: mockDefaults)
+        mockLaunchAtLoginManager = MockLaunchAtLoginManager()
+        service = SettingsService(
+            policyEnforcer: mockEnforcer,
+            launchAtLoginManager: mockLaunchAtLoginManager,
+            userDefaults: mockDefaults
+        )
     }
     
     override func tearDown() {
         mockDefaults.removePersistentDomain(forName: "SettingsVisibilityTests")
         service = nil
         mockEnforcer = nil
+        mockLaunchAtLoginManager = nil
         super.tearDown()
+    }
+
+    func testDefaultVisibilityShowsDockOnlyAndQuitsOnClose() {
+        XCTAssertFalse(service.settings.showInMenuBar)
+        XCTAssertTrue(service.settings.showInDock)
+        XCTAssertFalse(service.settings.keepRunningOnClose)
     }
 
     func testInitialPolicySync() {
@@ -46,6 +60,8 @@ class SettingsVisibilityTests: XCTestCase {
     }
     
     func testToggleDockUpdatesPolicy() {
+        service.set(showInMenuBar: true)
+
         // When setting showInDock = false
         service.set(showInDock: false)
         
@@ -72,6 +88,7 @@ class SettingsVisibilityTests: XCTestCase {
 
     func testResetToDefaults_ReappliesActivationPolicy() {
         // Given
+        service.set(showInMenuBar: true)
         service.set(showInDock: false)
         let hideExpectation = XCTestExpectation(description: "Policy updated to accessory")
         DispatchQueue.main.async { hideExpectation.fulfill() }
@@ -87,6 +104,36 @@ class SettingsVisibilityTests: XCTestCase {
         // Then
         XCTAssertTrue(service.settings.showInDock)
         XCTAssertEqual(mockEnforcer.lastPolicy, .regular)
+    }
+
+    func testLaunchAtLoginFailureRevertsAndPersistsPreviousValue() {
+        mockLaunchAtLoginManager.shouldThrow = true
+
+        service.set(startWithSystem: true)
+
+        XCTAssertFalse(service.settings.startWithSystem)
+        XCTAssertEqual(mockLaunchAtLoginManager.requestedValues, [true])
+
+        let reloadedService = SettingsService(
+            policyEnforcer: mockEnforcer,
+            launchAtLoginManager: mockLaunchAtLoginManager,
+            userDefaults: mockDefaults
+        )
+        XCTAssertFalse(reloadedService.settings.startWithSystem)
+    }
+
+    func testLaunchAtLoginSuccessPersistsRequestedValue() {
+        service.set(startWithSystem: true)
+
+        XCTAssertTrue(service.settings.startWithSystem)
+        XCTAssertEqual(mockLaunchAtLoginManager.requestedValues, [true])
+
+        let reloadedService = SettingsService(
+            policyEnforcer: mockEnforcer,
+            launchAtLoginManager: mockLaunchAtLoginManager,
+            userDefaults: mockDefaults
+        )
+        XCTAssertTrue(reloadedService.settings.startWithSystem)
     }
 
     func testPreventZombieState_DisableDock_WhenMenuBarHidden() {
@@ -121,6 +168,7 @@ class SettingsVisibilityTests: XCTestCase {
     
     func testPreventZombieState_DisableMenuBar_WhenDockHidden() {
         // Given Dock is hidden
+        service.set(showInMenuBar: true)
         service.set(showInDock: false)
         
         let expectationBaseline = XCTestExpectation(description: "Baseline setup")

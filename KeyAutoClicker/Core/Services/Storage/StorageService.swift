@@ -8,6 +8,12 @@
 import Foundation
 
 final class StorageService: StorageServiceProtocol {
+    private let applicationSupportFolderName: String
+
+    init(applicationSupportFolderName: String = "KeyAutoClicker") {
+        self.applicationSupportFolderName = applicationSupportFolderName
+    }
+
     func exportMacro(_ macro: Macro, to url: URL) async throws {
         let data = try JSONEncoder().encode(macro)
         try data.write(to: url, options: [.atomic])
@@ -22,7 +28,7 @@ final class StorageService: StorageServiceProtocol {
     
     private var macrosFileURL: URL {
         let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("KeyAutoClicker", isDirectory: true)
+            .appendingPathComponent(applicationSupportFolderName, isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         return dir.appendingPathComponent("macros.json")
     }

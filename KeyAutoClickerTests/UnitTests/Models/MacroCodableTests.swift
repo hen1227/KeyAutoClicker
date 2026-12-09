@@ -9,6 +9,20 @@ import XCTest
 @testable import KeyAutoClicker
 
 final class MacroCodableTests: XCTestCase {
+    func testDecodeClampsEdgeLimitThresholdToSafetyBounds() throws {
+        let tooSmall = Data(#"{"threshold":-25}"#.utf8)
+        let tooLarge = Data(#"{"threshold":999}"#.utf8)
+
+        XCTAssertEqual(
+            try JSONDecoder().decode(EdgeLimits.self, from: tooSmall).threshold,
+            EdgeLimitBounds.minThreshold
+        )
+        XCTAssertEqual(
+            try JSONDecoder().decode(EdgeLimits.self, from: tooLarge).threshold,
+            EdgeLimitBounds.maxThreshold
+        )
+    }
+
 
     private func encode(_ macro: Macro) throws -> Data {
         try JSONEncoder().encode(macro)
@@ -148,6 +162,31 @@ final class MacroCodableTests: XCTestCase {
         let decoded = try decode(legacyData)
 
         XCTAssertEqual(decoded.emoji, "")
+    }
+
+    func testDecode_legacyNoSoundValues_normalizesToStableSoundID() throws {
+        let macro = Macro(name: "Legacy Sound", action: AnyMacroAction(MouseClickAction()))
+        let legacyData = try encodingWithTopLevelFields(
+            macro,
+            fields: [
+                "soundOnClick": SoundCatalog.legacyNoSoundName,
+                "soundOnStart": SoundCatalog.legacyNoSoundName
+            ]
+        )
+
+        let decoded = try decode(legacyData)
+
+        XCTAssertEqual(decoded.soundOnClick, SoundCatalog.noSoundID)
+        XCTAssertEqual(decoded.soundOnStart, SoundCatalog.noSoundID)
+    }
+
+    func testEncode_newNoSoundValues_usesStableSoundID() throws {
+        let macro = Macro(name: "Stable Sound", action: AnyMacroAction(MouseClickAction()))
+        let data = try encode(macro)
+        let object = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+
+        XCTAssertEqual(object["soundOnClick"] as? String, SoundCatalog.noSoundID)
+        XCTAssertEqual(object["soundOnStart"] as? String, SoundCatalog.noSoundID)
     }
 
     func testDisplayName_includesEmojiPrefix_whenSet() {

@@ -67,8 +67,8 @@ struct KeyPressEditorView: View {
                 }
             }
             .help(isUnbound
-                  ? "Click to record the key this macro will press"
-                  : "Click to record a different key")
+                  ? String(localized: "Click to record the key this macro will press", comment: "Help text for recording the key press macro key.")
+                  : String(localized: "Click to record a different key", comment: "Help text for changing the key press macro key."))
 //            .animation(.easeInOut(duration: 0.15), value: recorder.isRecording)
 //            .animation(.easeInOut(duration: 0.15), value: isUnbound)
 
@@ -81,7 +81,7 @@ struct KeyPressEditorView: View {
                         .foregroundStyle(.secondary)
                 }
                 .buttonStyle(.plain)
-                .help("Clear key")
+                .help(String(localized: "Clear key", comment: "Help text for clearing the key press macro key."))
             }
         }
         .onDisappear { recorder.stopRecording() }
@@ -106,8 +106,12 @@ struct KeyPressEditorView: View {
     // MARK: - Derived UI state
 
     private var displayText: String {
-        if recorder.isRecording { return "Press any key…" }
-        if isUnbound { return "No Action" }
+        if recorder.isRecording {
+            return String(localized: "Press any key…", comment: "Shortcut recorder prompt.")
+        }
+        if isUnbound {
+            return String(localized: "No Action", comment: "Key press editor display when no key is selected.")
+        }
         return shortcut.displayString
     }
 
@@ -155,11 +159,11 @@ struct KeyPressEditorView: View {
 
     private var statusText: String {
         if recorder.isRecording {
-            return "Listening… press the key (with optional modifiers) you want this macro to press."
+            return String(localized: "Listening… press the key (with optional modifiers) you want this macro to press.", comment: "Key press editor status while recording a shortcut.")
         }
         if isUnbound {
-            return "No key selected — this macro will run but won't press anything. Tap above to choose a key."
+            return String(localized: "No key selected — this macro will run but won't press anything. Click above to choose a key.", comment: "Key press editor status when no key is selected.")
         }
-        return "Each repeat will press \(shortcut.displayString)."
+        return String(localized: "Each repeat will press \(shortcut.displayString).", comment: "Key press editor status after a key is selected.")
     }
 }

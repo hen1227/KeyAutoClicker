@@ -20,7 +20,11 @@ final class MockMacroExecutorService: MacroExecutorServiceProtocol {
         activeExecutionsSubject.eraseToAnyPublisher()
     }
 
-    private(set) var isExecutionBlocked = false
+    private var isManuallyExecutionBlocked = false
+    private var executionBlockTokens: Set<UUID> = []
+    var isExecutionBlocked: Bool {
+        isManuallyExecutionBlocked || !executionBlockTokens.isEmpty
+    }
     
     // MARK: - Test Spy Properties
     
@@ -74,11 +78,22 @@ final class MockMacroExecutorService: MacroExecutorServiceProtocol {
 
     func setExecutionBlocked(_ blocked: Bool) {
         setExecutionBlockedCallCount += 1
-        isExecutionBlocked = blocked
+        isManuallyExecutionBlocked = blocked
 
         if blocked {
             stopAllMacros()
         }
+    }
+
+    func acquireExecutionBlock() -> UUID {
+        let token = UUID()
+        executionBlockTokens.insert(token)
+        stopAllMacros()
+        return token
+    }
+
+    func releaseExecutionBlock(_ token: UUID) {
+        executionBlockTokens.remove(token)
     }
     
     // MARK: - Test Helper
@@ -93,6 +108,7 @@ final class MockMacroExecutorService: MacroExecutorServiceProtocol {
         lastExecutedMacro = nil
         lastStoppedMacro = nil
         executeMacroReturnValue = Task {}
-        isExecutionBlocked = false
+        isManuallyExecutionBlocked = false
+        executionBlockTokens.removeAll()
     }
 }

@@ -68,7 +68,7 @@ final class AppCoordinator: ObservableObject, AppCoordinatorProtocol {
         panel.allowsMultipleSelection = true
         panel.canChooseDirectories = false
         panel.allowedContentTypes = [.json]
-        panel.message = "Choose macro file(s) to import"
+        panel.message = String(localized: "Choose one or more macro files to import", comment: "Open panel message for importing one or more macro JSON files.")
         
         if panel.runModal() == .OK {
             return panel.urls
@@ -80,7 +80,7 @@ final class AppCoordinator: ObservableObject, AppCoordinatorProtocol {
         let panel = NSSavePanel()
         panel.allowedContentTypes = [.json]
         panel.nameFieldStringValue = filename
-        panel.message = "Export macro as JSON"
+        panel.message = String(localized: "Export macro as JSON", comment: "Save panel message for exporting a macro JSON file.")
         
         if panel.runModal() == .OK {
             return panel.url

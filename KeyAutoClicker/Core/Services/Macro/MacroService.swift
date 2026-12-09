@@ -128,7 +128,11 @@ final class MacroService: ObservableObject, MacroServiceProtocol {
         } else if let macro = try? decoder.decode(Macro.self, from: data) {
             await importMacros([macro], replace: false)
         } else {
-            throw NSError(domain: "MacroService", code: 1, userInfo: [NSLocalizedDescriptionKey: "Invalid file format"])
+            throw NSError(
+                domain: "MacroService",
+                code: 1,
+                userInfo: [NSLocalizedDescriptionKey: String(localized: "Invalid file format", comment: "Import error for a malformed macro file.")]
+            )
         }
     }
     
@@ -147,13 +151,10 @@ final class MacroService: ObservableObject, MacroServiceProtocol {
         try data.write(to: url, options: [.atomic])
     }
     
-    /// Duplicates an existing macro, appending "Copy" to its name.
+    /// Duplicates an existing macro with a localized copy name.
     /// - Parameter macro: The macro to duplicate.
     func duplicateMacro(_ macro: Macro) async {
-        var newMacro = macro
-        newMacro.id = UUID()
-        newMacro.name = "\(macro.name) Copy"
-        macros.append(newMacro)
+        macros.append(macro.duplicate())
         await saveMacros()
     }
     

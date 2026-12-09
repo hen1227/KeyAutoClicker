@@ -18,6 +18,8 @@ final class MacroEditorViewModelTests: XCTestCase {
     var mockSoundService: MockSoundService!
     var mockNotificationService: MockNotificationService!
     var mockEdgeLimitsPreview: MockEdgeLimitsPreview!
+    var mockSequenceRecorder: MockKeySequenceRecorderService!
+    var mockExecutorService: MockMacroExecutorService!
     var testMacro: Macro!
     var cancellables: Set<AnyCancellable>!
     
@@ -29,6 +31,8 @@ final class MacroEditorViewModelTests: XCTestCase {
         mockSoundService = MockSoundService()
         mockNotificationService = MockNotificationService()
         mockEdgeLimitsPreview = MockEdgeLimitsPreview()
+        mockSequenceRecorder = MockKeySequenceRecorderService()
+        mockExecutorService = MockMacroExecutorService()
         testMacro = Macro(name: "Test Macro", action: AnyMacroAction(MouseClickAction()))
         cancellables = Set<AnyCancellable>()
     }
@@ -38,6 +42,8 @@ final class MacroEditorViewModelTests: XCTestCase {
         mockSoundService = nil
         mockNotificationService = nil
         mockEdgeLimitsPreview = nil
+        mockSequenceRecorder = nil
+        mockExecutorService = nil
         testMacro = nil
         cancellables = nil
         try await super.tearDown()
@@ -51,6 +57,8 @@ final class MacroEditorViewModelTests: XCTestCase {
             onComplete: onComplete,
             soundService: mockSoundService,
             notificationService: mockNotificationService,
+            keySequenceRecorderService: mockSequenceRecorder,
+            executorService: mockExecutorService,
             edgeLimitsPreview: mockEdgeLimitsPreview
         )
     }
@@ -118,6 +126,8 @@ final class MacroEditorViewModelTests: XCTestCase {
             isNew: true,
             soundService: mockSoundService,
             notificationService: mockNotificationService,
+            keySequenceRecorderService: mockSequenceRecorder,
+            executorService: mockExecutorService,
             shortcutsUpdateHandler: { wrapper in
                 handlerCalled = true
                 receivedShortcut = wrapper
@@ -463,7 +473,7 @@ final class MacroEditorViewModelTests: XCTestCase {
         sut.macro.notificationPersistence = .none
         
         // Then
-        XCTAssertEqual(sut.notificationDescription, "No popups will be shown")
+        XCTAssertEqual(sut.notificationDescription, String(localized: "No popups will be shown"))
     }
     
     func testNotificationDescription_StartAndEnd() {
@@ -474,7 +484,7 @@ final class MacroEditorViewModelTests: XCTestCase {
         sut.macro.notificationPersistence = .startAndEnd
         
         // Then
-        XCTAssertEqual(sut.notificationDescription, "Will show a popup when the macro starts and stops")
+        XCTAssertEqual(sut.notificationDescription, String(localized: "Will show a popup when the macro starts and stops"))
     }
     
     func testNotificationDescription_WhileRunning() {
@@ -485,7 +495,7 @@ final class MacroEditorViewModelTests: XCTestCase {
         sut.macro.notificationPersistence = .whileRunning
         
         // Then
-        XCTAssertEqual(sut.notificationDescription, "Will show a popup the entire time the macro is running")
+        XCTAssertEqual(sut.notificationDescription, String(localized: "Will show a popup the entire time the macro is running"))
     }
     
     func testAvailableSounds_ReturnsServiceSounds() {
@@ -669,6 +679,136 @@ final class MacroEditorViewModelTests: XCTestCase {
         XCTAssertTrue(sut.isEdgeZoneEnabled(.bottomLeft))
         XCTAssertFalse(sut.isEdgeZoneEnabled(.bottom))
         XCTAssertTrue(sut.isEdgeZoneEnabled(.bottomRight))
+    }
+
+    // MARK: - Key Sequence Tests
+
+    func testSequenceRecordingAppendsAndReleasesExecutionBlock() {
+        let existing = sequenceStep(key: "a", code: 0, start: 0, hold: 50)
+        let capturedW = sequenceStep(key: "w", code: 13, start: 0, hold: 100)
+        let capturedD = sequenceStep(key: "d", code: 2, start: 25, hold: 40)
+        let macro = Macro(
+            name: "Sequence",
+            action: AnyMacroAction(SequenceAction(steps: [existing]))
+        )
+        mockSequenceRecorder.stopResult = [capturedW, capturedD]
+        createSUT(macro: macro, isNew: true)
+
+        sut.startSequenceRecording()
+        XCTAssertTrue(mockExecutorService.isExecutionBlocked)
+        sut.stopSequenceRecording()
+
+        let steps = sut.sequenceAction?.chronologicallyOrderedSteps
+        XCTAssertEqual(steps?.count, 3)
+        XCTAssertEqual(steps?[1].startOffsetMilliseconds, 150)
+        XCTAssertEqual(steps?[2].startOffsetMilliseconds, 175)
+        XCTAssertFalse(mockExecutorService.isExecutionBlocked)
+    }
+
+    func testAddSequenceKeyUsesSafeManualDefaults() async {
+        let macro = Macro(name: "Sequence", action: AnyMacroAction(SequenceAction()))
+        createSUT(macro: macro, isNew: true)
+        let captured = sequenceStep(key: "k", code: 40, start: 0, hold: 275)
+
+        sut.addSequenceKey()
+        mockSequenceRecorder.completeSingleCapture(with: captured)
+        await Task.yield()
+
+        XCTAssertEqual(sut.sequenceAction?.steps.count, 1)
+        XCTAssertEqual(sut.sequenceAction?.steps[0].startOffsetMilliseconds, 0)
+        XCTAssertEqual(
+            sut.sequenceAction?.steps[0].holdDurationMilliseconds,
+            SequenceAction.defaultHoldDurationMilliseconds
+        )
+        XCTAssertFalse(mockExecutorService.isExecutionBlocked)
+    }
+
+    func testReplaceSequenceKeyPreservesTiming() async {
+        let original = sequenceStep(key: "a", code: 0, start: 125, hold: 350)
+        let macro = Macro(
+            name: "Sequence",
+            action: AnyMacroAction(SequenceAction(steps: [original]))
+        )
+        createSUT(macro: macro, isNew: true)
+
+        sut.replaceSequenceKey(stepID: original.id)
+        mockSequenceRecorder.completeSingleCapture(
+            with: sequenceStep(key: "z", code: 6, start: 0, hold: 5)
+        )
+        await Task.yield()
+
+        let replaced = sut.sequenceAction?.steps[0]
+        XCTAssertEqual(replaced?.id, original.id)
+        XCTAssertEqual(replaced?.shortcut?.keyCode, 6)
+        XCTAssertEqual(replaced?.startOffsetMilliseconds, 125)
+        XCTAssertEqual(replaced?.holdDurationMilliseconds, 350)
+    }
+
+    func testSequenceReorderPreservesChronologicalTimeSlots() {
+        let first = sequenceStep(key: "a", code: 0, start: 0, hold: 20)
+        let second = sequenceStep(key: "b", code: 11, start: 100, hold: 30)
+        let third = sequenceStep(key: "c", code: 8, start: 200, hold: 40)
+        let macro = Macro(
+            name: "Sequence",
+            action: AnyMacroAction(SequenceAction(steps: [first, second, third]))
+        )
+        createSUT(macro: macro, isNew: true)
+
+        sut.moveSequenceStep(first.id, before: second.id)
+
+        let ordered = sut.orderedSequenceSteps
+        XCTAssertEqual(ordered.map { $0.shortcut?.key }, ["b", "a", "c"])
+        XCTAssertEqual(ordered.map(\.startOffsetMilliseconds), [0, 100, 200])
+    }
+
+    func testSequencePreviewUsesTemporarySingleRunWithoutSoundsOrNotifications() async {
+        var macro = Macro(
+            name: "Sequence",
+            action: AnyMacroAction(SequenceAction(steps: [
+                sequenceStep(key: "a", code: 0, start: 0, hold: 50)
+            ]))
+        )
+        macro.repeatCount = -1
+        macro.soundOnStart = "Ping"
+        macro.soundOnClick = "Pop"
+        macro.notificationPersistence = .whileRunning
+        createSUT(macro: macro, isNew: true)
+
+        await sut.toggleSequencePreview()
+
+        let preview = mockExecutorService.lastExecutedMacro
+        XCTAssertNotEqual(preview?.id, macro.id)
+        XCTAssertEqual(preview?.repeatCount, 1)
+        XCTAssertEqual(preview?.notificationPersistence, NotificationPersistence.none)
+        XCTAssertEqual(preview?.soundOnStart, SoundCatalog.noSoundID)
+        XCTAssertEqual(preview?.soundOnClick, SoundCatalog.noSoundID)
+    }
+
+    func testSequenceCleanupCancelsCaptureAndReleasesOnlyItsToken() {
+        let macro = Macro(name: "Sequence", action: AnyMacroAction(SequenceAction()))
+        createSUT(macro: macro, isNew: true)
+        mockExecutorService.setExecutionBlocked(true)
+        sut.startSequenceRecording()
+        mockExecutorService.setExecutionBlocked(false)
+        XCTAssertTrue(mockExecutorService.isExecutionBlocked)
+
+        sut.cleanupSequenceSession()
+
+        XCTAssertEqual(mockSequenceRecorder.cancelCallCount, 1)
+        XCTAssertFalse(mockExecutorService.isExecutionBlocked)
+    }
+
+    private func sequenceStep(
+        key: String,
+        code: UInt16,
+        start: Double,
+        hold: Double
+    ) -> SequenceStep {
+        SequenceStep(
+            startOffsetMilliseconds: start,
+            holdDurationMilliseconds: hold,
+            payload: .keyChord(KeyShortcut(key: key, modifiers: [], keyCode: code))
+        )
     }
 }
 

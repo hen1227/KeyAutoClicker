@@ -78,8 +78,12 @@ struct KeyShortcut: Equatable, Hashable, Codable {
     // MARK: - Formatting (UI Helpers)
     
     var displayString: String {
-        if isNever { return "No Action" }
-        if key.isEmpty { return "Select Value" }
+        if isNever {
+            return String(localized: "No Action", comment: "Shortcut display when no action key is configured.")
+        }
+        if key.isEmpty {
+            return String(localized: "Select Value", comment: "Shortcut display prompting the user to choose a key.")
+        }
         
         let keyString = displayKeyString()
         
@@ -87,11 +91,11 @@ struct KeyShortcut: Equatable, Hashable, Codable {
     }
     
     private func displayKeyString() -> String {
-        if let specialKeyString = Self.specialKeyDisplayStrings[key] {
+        if let specialKeyString = Self.specialKeyDisplayString(for: key) {
             return specialKeyString
         }
         
-        if let keyCodeString = Self.specialKeyCodeDisplayStrings[keyCode] {
+        if let keyCodeString = Self.specialKeyCodeDisplayString(for: keyCode) {
             return keyCodeString
         }
                 
@@ -102,42 +106,81 @@ struct KeyShortcut: Equatable, Hashable, Codable {
         return key.capitalized
     }
     
-    private static let specialKeyDisplayStrings: [String: String] = [
-        "\t": "[Tab]",
-        "\n": "[Enter]",
-        "\r": "[Return]",
-        "\u{F700}": "↑",
-        "\u{F701}": "↓",
-        "\u{F702}": "←",
-        "\u{F703}": "→",
-        " ": "[Space]",
-        "\u{0008}": "[Backspace]",
-        "\u{007F}": "[Delete]",
-        "\u{F728}": "[Delete]",
-        "\u{F729}": "[Home]",
-        "\u{F72B}": "[End]",
-        "\u{F72C}": "[Page Up]",
-        "\u{F72D}": "[Page Down]",
-        "\u{F739}": "[Clear]"
-    ]
-    
-    private static let specialKeyCodeDisplayStrings: [UInt16: String] = [
-        36: "[Return]",
-        48: "[Tab]",
-        49: "[Space]",
-        51: "[Delete]",
-        71: "[Clear]",
-        76: "[Enter]",
-        117: "[Delete]",
-        115: "[Home]",
-        119: "[End]",
-        116: "[Page Up]",
-        121: "[Page Down]",
-        123: "←",
-        124: "→",
-        125: "↓",
-        126: "↑"
-    ]
+    private static func specialKeyDisplayString(for key: String) -> String? {
+        switch key {
+        case "\u{001B}":
+            return "⎋"
+        case "\t":
+            return String(localized: "[Tab]", comment: "Keyboard shortcut display for the Tab key.")
+        case "\n":
+            return String(localized: "[Enter]", comment: "Keyboard shortcut display for the Enter key.")
+        case "\r":
+            return String(localized: "[Return]", comment: "Keyboard shortcut display for the Return key.")
+        case "\u{F700}":
+            return "↑"
+        case "\u{F701}":
+            return "↓"
+        case "\u{F702}":
+            return "←"
+        case "\u{F703}":
+            return "→"
+        case " ":
+            return String(localized: "[Space]", comment: "Keyboard shortcut display for the Space key.")
+        case "\u{0008}":
+            return String(localized: "[Backspace]", comment: "Keyboard shortcut display for the Backspace key.")
+        case "\u{007F}", "\u{F728}":
+            return String(localized: "[Delete]", comment: "Keyboard shortcut display for the Delete key.")
+        case "\u{F729}":
+            return String(localized: "[Home]", comment: "Keyboard shortcut display for the Home key.")
+        case "\u{F72B}":
+            return String(localized: "[End]", comment: "Keyboard shortcut display for the End key.")
+        case "\u{F72C}":
+            return String(localized: "[Page Up]", comment: "Keyboard shortcut display for the Page Up key.")
+        case "\u{F72D}":
+            return String(localized: "[Page Down]", comment: "Keyboard shortcut display for the Page Down key.")
+        case "\u{F739}":
+            return String(localized: "[Clear]", comment: "Keyboard shortcut display for the Clear key.")
+        default:
+            return nil
+        }
+    }
+
+    private static func specialKeyCodeDisplayString(for keyCode: UInt16) -> String? {
+        switch keyCode {
+        case 36:
+            return String(localized: "[Return]", comment: "Keyboard shortcut display for the Return key.")
+        case 48:
+            return String(localized: "[Tab]", comment: "Keyboard shortcut display for the Tab key.")
+        case 49:
+            return String(localized: "[Space]", comment: "Keyboard shortcut display for the Space key.")
+        case 51, 117:
+            return String(localized: "[Delete]", comment: "Keyboard shortcut display for the Delete key.")
+        case 53:
+            return "⎋"
+        case 71:
+            return String(localized: "[Clear]", comment: "Keyboard shortcut display for the Clear key.")
+        case 76:
+            return String(localized: "[Enter]", comment: "Keyboard shortcut display for the Enter key.")
+        case 115:
+            return String(localized: "[Home]", comment: "Keyboard shortcut display for the Home key.")
+        case 119:
+            return String(localized: "[End]", comment: "Keyboard shortcut display for the End key.")
+        case 116:
+            return String(localized: "[Page Up]", comment: "Keyboard shortcut display for the Page Up key.")
+        case 121:
+            return String(localized: "[Page Down]", comment: "Keyboard shortcut display for the Page Down key.")
+        case 123:
+            return "←"
+        case 124:
+            return "→"
+        case 125:
+            return "↓"
+        case 126:
+            return "↑"
+        default:
+            return nil
+        }
+    }
     
     private func modifiersToString() -> String {
         var symbols: [String] = []

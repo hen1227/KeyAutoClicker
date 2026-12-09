@@ -16,7 +16,12 @@ final class MacroExecutorService: ObservableObject, MacroExecutorServiceProtocol
     // MARK: - Published State
     
     @Published private(set) var activeExecutions: [UUID: Bool] = [:]
-    private(set) var isExecutionBlocked = false
+    private var isManuallyExecutionBlocked = false
+    private var executionBlockTokens: Set<UUID> = []
+
+    var isExecutionBlocked: Bool {
+        isManuallyExecutionBlocked || !executionBlockTokens.isEmpty
+    }
     
     var activeExecutionsPublisher: AnyPublisher<[UUID: Bool], Never> {
         $activeExecutions.eraseToAnyPublisher()
@@ -48,7 +53,7 @@ final class MacroExecutorService: ObservableObject, MacroExecutorServiceProtocol
         soundService: SoundServiceProtocol,
         settingsService: SettingsServiceProtocol,
         permissionService: PermissionServiceProtocol,
-        modifierMonitor: ModifierFlagMonitorProtocol = SystemModifierFlagMonitor.shared,
+        modifierMonitor: ModifierFlagMonitorProtocol? = nil,
         eventService: EventPosterProtocol = SystemEventPoster(),
         delayer: AsyncDelayer = SystemAsyncDelayer(),
         screenInfo: ScreenInfo = SystemScreenInfo(),
@@ -60,7 +65,7 @@ final class MacroExecutorService: ObservableObject, MacroExecutorServiceProtocol
         self.soundService = soundService
         self.settingsService = settingsService
         self.permissionService = permissionService
-        self.modifierMonitor = modifierMonitor
+        self.modifierMonitor = modifierMonitor ?? SystemModifierFlagMonitor.shared
         self.eventService = eventService
         self.delayer = delayer
         self.screenInfo = screenInfo
@@ -84,12 +89,18 @@ final class MacroExecutorService: ObservableObject, MacroExecutorServiceProtocol
         }
 
         guard macro.isEnabled else {
-            showInvalidMacroNotification(for: macro, reason: "This macro is disabled.")
+            showInvalidMacroNotification(
+                for: macro,
+                reason: String(localized: "This macro is disabled.", comment: "Invalid macro reason shown when a disabled macro is run.")
+            )
             return nil
         }
 
         guard macro.isValid else {
-            showInvalidMacroNotification(for: macro, reason: "Finish configuring this macro before running it.")
+            showInvalidMacroNotification(
+                for: macro,
+                reason: String(localized: "Finish configuring this macro before running it.", comment: "Invalid macro reason shown when a macro is incomplete.")
+            )
             return nil
         }
         
@@ -171,7 +182,7 @@ final class MacroExecutorService: ObservableObject, MacroExecutorServiceProtocol
             
             if hadActiveMacros {
                 notificationService.showPopup(
-                    title: "Stopped All Macros",
+                    title: String(localized: "Stopped All Macros", comment: "Notification title after stopping every active macro."),
                     subtitle: nil,
                     metadata: nil,
                     style: .warning,
@@ -187,11 +198,22 @@ final class MacroExecutorService: ObservableObject, MacroExecutorServiceProtocol
     }
 
     func setExecutionBlocked(_ blocked: Bool) {
-        isExecutionBlocked = blocked
+        isManuallyExecutionBlocked = blocked
 
         if blocked {
             stopAllMacros()
         }
+    }
+
+    func acquireExecutionBlock() -> UUID {
+        let token = UUID()
+        executionBlockTokens.insert(token)
+        stopAllMacros()
+        return token
+    }
+
+    func releaseExecutionBlock(_ token: UUID) {
+        executionBlockTokens.remove(token)
     }
     
     // MARK: - Private Execution Methods
@@ -212,6 +234,11 @@ final class MacroExecutorService: ObservableObject, MacroExecutorServiceProtocol
     }
     
     private func performExecutionLoop(for macro: Macro) async {
+        if macro.action.base.type == .keySequence {
+            await performSequenceExecutionLoop(for: macro)
+            return
+        }
+
         var iterationCount = 0
         let maxIterations = macro.repeatCount
 
@@ -266,6 +293,50 @@ final class MacroExecutorService: ObservableObject, MacroExecutorServiceProtocol
         }
     }
 
+    private func performSequenceExecutionLoop(for macro: Macro) async {
+        guard let action = macro.action.base as? SequenceAction else { return }
+
+        var iterationCount = 0
+        let maxIterations = macro.repeatCount
+
+        while isActive(macro) && !Task.isCancelled {
+            if shouldStopIteration(currentCount: iterationCount, maxCount: maxIterations) {
+                break
+            }
+
+            if let zone = checkEdgeLimitViolation(for: macro) {
+                edgeLimitTriggeredZones[macro.id] = zone
+                break
+            }
+
+            await executeIteration(macro: macro)
+            guard isActive(macro), !Task.isCancelled else { break }
+
+            iterationCount += 1
+            guard shouldContinueIterating(currentCount: iterationCount, maxCount: maxIterations) else {
+                break
+            }
+
+            let pause = action.repeatPauseMilliseconds > 0
+                ? calculateDelay(
+                    baseDelay: action.repeatPauseMilliseconds,
+                    randomize: macro.randomDelay,
+                    range: macro.randomDelayRange
+                )
+                : 0
+            let pauseNanoseconds = nanoseconds(fromMilliseconds: pause)
+            if pauseNanoseconds == 0 {
+                await delayer.yieldExecution()
+            } else {
+                do {
+                    try await delayer.sleep(nanoseconds: pauseNanoseconds)
+                } catch {
+                    break
+                }
+            }
+        }
+    }
+
     private func checkEdgeLimitViolation(for macro: Macro) -> EdgeZone? {
         guard macro.edgeLimits.isEnabled else { return nil }
         let location = mouseInfo.currentMouseLocation()
@@ -297,7 +368,7 @@ final class MacroExecutorService: ObservableObject, MacroExecutorServiceProtocol
             await soundService.playSound(named: macro.soundOnClick)
         }
 
-        await executeAction(macro.action)
+        await executeAction(macro.action, macro: macro)
     }
     
     private func calculateDelay(baseDelay: Double, randomize: Bool, range: ClosedRange<Double>) -> Double {
@@ -321,7 +392,7 @@ final class MacroExecutorService: ObservableObject, MacroExecutorServiceProtocol
     
     // MARK: - Action Execution
     
-    private func executeAction(_ action: AnyMacroAction) async {
+    private func executeAction(_ action: AnyMacroAction, macro: Macro) async {
         switch action.base.type {
         case .mouseClick:
             await executeMouseClickAction(action.base as! MouseClickAction)
@@ -329,6 +400,9 @@ final class MacroExecutorService: ObservableObject, MacroExecutorServiceProtocol
             await executeKeyPressAction(action.base as! KeyPressAction)
         case .textInput:
             await executeTextInputAction(action.base as! TextInputAction)
+        case .keySequence:
+            guard let sequence = action.base as? SequenceAction else { return }
+            await executeSequenceAction(sequence, macro: macro)
         }
     }
     
@@ -514,6 +588,117 @@ final class MacroExecutorService: ObservableObject, MacroExecutorServiceProtocol
             return flags
         }
 
+    private func configuredEventFlags(from modifiers: NSEvent.ModifierFlags) -> CGEventFlags {
+        var flags: CGEventFlags = []
+        if modifiers.contains(.command) { flags.insert(.maskCommand) }
+        if modifiers.contains(.option) { flags.insert(.maskAlternate) }
+        if modifiers.contains(.control) { flags.insert(.maskControl) }
+        if modifiers.contains(.shift) { flags.insert(.maskShift) }
+        if modifiers.contains(.capsLock) { flags.insert(.maskAlphaShift) }
+        if modifiers.contains(.numericPad) { flags.insert(.maskNumericPad) }
+        if modifiers.contains(.function) { flags.insert(.maskSecondaryFn) }
+        return flags
+    }
+
+    private struct ScheduledSequenceKeyEvent {
+        enum Kind: Int {
+            case keyUp = 0
+            case keyDown = 1
+        }
+
+        let stepID: UUID
+        let timeMilliseconds: Double
+        let sequenceOrder: Int
+        let shortcut: KeyShortcut
+        let kind: Kind
+    }
+
+    private func executeSequenceAction(_ action: SequenceAction, macro: Macro) async {
+        let scheduledEvents = action.steps.enumerated().flatMap { index, step -> [ScheduledSequenceKeyEvent] in
+            guard let shortcut = step.shortcut else { return [] }
+            return [
+                ScheduledSequenceKeyEvent(
+                    stepID: step.id,
+                    timeMilliseconds: step.startOffsetMilliseconds,
+                    sequenceOrder: index,
+                    shortcut: shortcut,
+                    kind: .keyDown
+                ),
+                ScheduledSequenceKeyEvent(
+                    stepID: step.id,
+                    timeMilliseconds: step.endOffsetMilliseconds,
+                    sequenceOrder: index,
+                    shortcut: shortcut,
+                    kind: .keyUp
+                )
+            ]
+        }.sorted { lhs, rhs in
+            if lhs.timeMilliseconds != rhs.timeMilliseconds {
+                return lhs.timeMilliseconds < rhs.timeMilliseconds
+            }
+            if lhs.kind != rhs.kind {
+                return lhs.kind.rawValue < rhs.kind.rawValue
+            }
+            return lhs.sequenceOrder < rhs.sequenceOrder
+        }
+
+        var heldSteps: [(id: UUID, shortcut: KeyShortcut)] = []
+        var previousEventTime = 0.0
+
+        defer {
+            for heldStep in heldSteps.reversed() {
+                eventService.postKeyUp(
+                    virtualKey: heldStep.shortcut.keyCode,
+                    flags: configuredEventFlags(from: heldStep.shortcut.modifiers)
+                )
+            }
+        }
+
+        for scheduledEvent in scheduledEvents {
+            guard !Task.isCancelled else { return }
+
+            let interval = max(0, scheduledEvent.timeMilliseconds - previousEventTime)
+            previousEventTime = scheduledEvent.timeMilliseconds
+            let adjustedInterval = interval > 0
+                ? calculateDelay(
+                    baseDelay: interval,
+                    randomize: macro.randomDelay,
+                    range: macro.randomDelayRange
+                )
+                : 0
+            let intervalNanoseconds = nanoseconds(fromMilliseconds: adjustedInterval)
+
+            if intervalNanoseconds > 0 {
+                do {
+                    try await delayer.sleep(nanoseconds: intervalNanoseconds)
+                } catch {
+                    activeExecutions[macro.id] = false
+                    return
+                }
+                guard !Task.isCancelled else { return }
+            }
+
+            let flags = configuredEventFlags(from: scheduledEvent.shortcut.modifiers)
+            switch scheduledEvent.kind {
+            case .keyDown:
+                eventService.postKeyDown(
+                    virtualKey: scheduledEvent.shortcut.keyCode,
+                    flags: flags
+                )
+                heldSteps.append((scheduledEvent.stepID, scheduledEvent.shortcut))
+
+            case .keyUp:
+                eventService.postKeyUp(
+                    virtualKey: scheduledEvent.shortcut.keyCode,
+                    flags: flags
+                )
+                if let heldIndex = heldSteps.firstIndex(where: { $0.id == scheduledEvent.stepID }) {
+                    heldSteps.remove(at: heldIndex)
+                }
+            }
+        }
+    }
+
     // MARK: - Text Input
 
     /// Virtual key codes for characters that target apps expect to receive as
@@ -572,7 +757,7 @@ final class MacroExecutorService: ObservableObject, MacroExecutorServiceProtocol
         switch macro.notificationPersistence {
         case .startAndEnd:
             notificationService.showPopup(
-                title: "Started \(macro.name)",
+                title: String(localized: "Started \(macro.name)", comment: "Notification title shown when a macro starts. The variable is a user-created macro name."),
                 subtitle: macro.actionDescription,
                 metadata: metadata,
                 style: .success,
@@ -601,7 +786,7 @@ final class MacroExecutorService: ObservableObject, MacroExecutorServiceProtocol
         let metadata = buildNotificationMetadata(for: macro)
 
         notificationService.showPopup(
-            title: "Stopped \(macro.name)",
+            title: String(localized: "Stopped \(macro.name)", comment: "Notification title shown when a macro stops. The variable is a user-created macro name."),
             subtitle: macro.actionDescription,
             metadata: metadata,
             style: .warning,
@@ -616,8 +801,8 @@ final class MacroExecutorService: ObservableObject, MacroExecutorServiceProtocol
         let metadata = buildNotificationMetadata(for: macro)
 
         notificationService.showPopup(
-            title: "Stopped \(macro.name)",
-            subtitle: "Cursor reached \(zone.displayName)",
+            title: String(localized: "Stopped \(macro.name)", comment: "Notification title shown when a macro stops. The variable is a user-created macro name."),
+            subtitle: String(localized: "Cursor reached zone: \(zone.displayName)", comment: "Notification subtitle explaining that an edge-limit zone stopped a macro."),
             metadata: metadata,
             style: .warning,
             duration: 2.0,
@@ -627,11 +812,11 @@ final class MacroExecutorService: ObservableObject, MacroExecutorServiceProtocol
 
     private func showInvalidMacroNotification(for macro: Macro, reason: String) {
         let displayName = macro.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            ? "macro"
+            ? String(localized: "this macro", comment: "Fallback generic macro name in an invalid-macro notification.")
             : macro.name
 
         notificationService.showPopup(
-            title: "Can't Run \(displayName)",
+            title: String(localized: "Can't Run \(displayName)", comment: "Notification title shown when a macro cannot run. The variable is a user-created macro name or a generic fallback."),
             subtitle: reason,
             metadata: NotificationMetadata(icon: "exclamationmark.triangle.fill"),
             style: .warning,
@@ -644,7 +829,7 @@ final class MacroExecutorService: ObservableObject, MacroExecutorServiceProtocol
         let stopKey = settingsService.settings.globalStopKey
         
         return NotificationMetadata(
-            cps: formatCPS(delayMS: macro.delay),
+            cps: macro.action.base.type == .keySequence ? nil : formatCPS(delayMS: macro.delay),
             keybind: macro.keyShortcut.displayString,
             stopKeybind: stopKey,
             icon: macro.action.base.icon,

@@ -1,85 +1,209 @@
-////
-////  SequenceAction.swift
-////  KeyAutoClicker
-////
-////  Created by Henry Abrahamsen on 10/22/25.
-////
 //
-//import Foundation
+//  SequenceAction.swift
+//  KeyAutoClicker
 //
-//struct SequenceAction: MacroAction {
-//    var id = UUID()
-//    var name: String = "Sequence"
-//    var description: String {
-//        let actionCount = actions.count
-//        let duration = totalDuration
-//        let durationText = duration > 0 ? String(format: " (%.1fs)", duration) : ""
-//        
-//        if loopCount > 1 {
-//            return "\(actionCount) actions × \(loopCount)\(durationText)"
-//        } else {
-//            return "\(actionCount) actions\(durationText)"
-//        }
-//    }
-//    var type: MacroActionType { .sequence }
-//
-//    var actions: [TimedInputAction] = []
-//    var loopCount: Int = 1
-//    var playbackSpeed: Double = 1.0
-//    
-//    // Metadata for recorded sequences
-//    var recordedAt: Date?
-//    var sourceApplication: String?  // Bundle ID of the app that was active during recording
-//    var screenResolution: CGSize?   // Screen resolution at recording time
-//    
-//    // Computed property for total duration
-//    var totalDuration: TimeInterval {
-//        guard !actions.isEmpty else { return 0 }
-//        let lastAction = actions.max { $0.timestamp < $1.timestamp }
-//        return lastAction?.timestamp ?? 0
-//    }
-//    
-//    // Convenience initializer
-//    init(actions: [TimedInputAction]) {
-//        self.actions = actions
-//        self.recordedAt = Date()
-//    }
-//    
-//    // Full initializer
-//    init(actions: [TimedInputAction], loopCount: Int, playbackSpeed: Double) {
-//        self.actions = actions
-//        self.loopCount = loopCount
-//        self.playbackSpeed = playbackSpeed
-//        self.recordedAt = Date()
-//    }
-//    
-//    // Codable conformance
-//    enum CodingKeys: String, CodingKey {
-//        case id, name, actions, loopCount, playbackSpeed
-//        case recordedAt, sourceApplication, screenResolution
-//    }
-//    
-//    init(from decoder: Decoder) throws {
-//        let container = try decoder.container(keyedBy: CodingKeys.self)
-//        id = try container.decode(UUID.self, forKey: .id)
-//        name = try container.decode(String.self, forKey: .name)
-//        actions = try container.decode([TimedInputAction].self, forKey: .actions)
-//        loopCount = try container.decode(Int.self, forKey: .loopCount)
-//        playbackSpeed = try container.decode(Double.self, forKey: .playbackSpeed)
-//        recordedAt = try container.decodeIfPresent(Date.self, forKey: .recordedAt)
-//        sourceApplication = try container.decodeIfPresent(String.self, forKey: .sourceApplication)
-//        screenResolution = try container.decodeIfPresent(CGSize.self, forKey: .screenResolution)
-//    }
-//    
-//    func encode(to encoder: Encoder) throws {
-//        var container = encoder.container(keyedBy: CodingKeys.self)
-//        try container.encode(id, forKey: .id)
-//        try container.encode(name, forKey: .name)
-//        try container.encode(actions, forKey: .actions)
-//        try container.encode(loopCount, forKey: .loopCount)
-//        try container.encode(playbackSpeed, forKey: .playbackSpeed)
-//        try container.encodeIfPresent(recordedAt, forKey: .recordedAt)
-//        try container.encodeIfPresent(sourceApplication, forKey: .sourceApplication)
-//        try container.encodeIfPresent(screenResolution, forKey: .screenResolution)
-//    }
-//}
+
+import Foundation
+
+/// The concrete content scheduled at a point on a sequence timeline.
+/// Additional payload cases can be added later without changing the timing model.
+enum SequenceStepPayload: Codable, Equatable {
+    case keyChord(KeyShortcut)
+
+    private enum CodingKeys: String, CodingKey {
+        case type
+        case data
+    }
+
+    private enum PayloadType: String, Codable {
+        case keyChord
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        switch self {
+        case .keyChord(let shortcut):
+            try container.encode(PayloadType.keyChord, forKey: .type)
+            try container.encode(shortcut, forKey: .data)
+        }
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        switch try container.decode(PayloadType.self, forKey: .type) {
+        case .keyChord:
+            self = .keyChord(try container.decode(KeyShortcut.self, forKey: .data))
+        }
+    }
+
+    var keyShortcut: KeyShortcut? {
+        if case .keyChord(let shortcut) = self {
+            return shortcut
+        }
+        return nil
+    }
+}
+
+struct SequenceStep: Identifiable, Codable, Equatable {
+    var id: UUID
+    var startOffsetMilliseconds: Double
+    var holdDurationMilliseconds: Double
+    var payload: SequenceStepPayload
+
+    init(
+        id: UUID = UUID(),
+        startOffsetMilliseconds: Double,
+        holdDurationMilliseconds: Double,
+        payload: SequenceStepPayload
+    ) {
+        self.id = id
+        self.startOffsetMilliseconds = startOffsetMilliseconds
+        self.holdDurationMilliseconds = holdDurationMilliseconds
+        self.payload = payload
+    }
+
+    var endOffsetMilliseconds: Double {
+        startOffsetMilliseconds + holdDurationMilliseconds
+    }
+
+    var shortcut: KeyShortcut? {
+        payload.keyShortcut
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id
+        case startOffsetMilliseconds
+        case holdDurationMilliseconds
+        case payload
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decodeIfPresent(UUID.self, forKey: .id) ?? UUID()
+        startOffsetMilliseconds = try container.decodeIfPresent(
+            Double.self,
+            forKey: .startOffsetMilliseconds
+        ) ?? 0
+        holdDurationMilliseconds = try container.decodeIfPresent(
+            Double.self,
+            forKey: .holdDurationMilliseconds
+        ) ?? SequenceAction.defaultHoldDurationMilliseconds
+        payload = try container.decodeIfPresent(
+            SequenceStepPayload.self,
+            forKey: .payload
+        ) ?? .keyChord(.never)
+    }
+}
+
+struct SequenceAction: MacroAction, Equatable {
+    static let defaultRepeatPauseMilliseconds = 100.0
+    static let defaultHoldDurationMilliseconds = 50.0
+    static let defaultAppendGapMilliseconds = 100.0
+
+    var id: UUID
+    var name: String
+    var steps: [SequenceStep]
+    var repeatPauseMilliseconds: Double
+
+    var type: MacroActionType { .keySequence }
+    var icon: String { "keyboard.badge.ellipsis" }
+
+    var description: String {
+        let count = steps.count
+        let duration = totalDurationMilliseconds
+        if count == 1 {
+            return String(
+                localized: "1 key over \(LocalizedFormat.decimal(duration, maxFractionDigits: 0)) ms",
+                comment: "Description of a one-key sequence."
+            )
+        }
+        return String(
+            localized: "\(count) keys over \(LocalizedFormat.decimal(duration, maxFractionDigits: 0)) ms",
+            comment: "Description of a key sequence."
+        )
+    }
+
+    init(
+        id: UUID = UUID(),
+        name: String = "Key Sequence",
+        steps: [SequenceStep] = [],
+        repeatPauseMilliseconds: Double = SequenceAction.defaultRepeatPauseMilliseconds
+    ) {
+        self.id = id
+        self.name = name
+        self.steps = steps
+        self.repeatPauseMilliseconds = repeatPauseMilliseconds
+    }
+
+    var totalDurationMilliseconds: Double {
+        steps.map(\.endOffsetMilliseconds).max() ?? 0
+    }
+
+    /// Stable chronological ordering. Array order is the tie-breaker and is
+    /// therefore preserved by Codable and by the editor's reorder operation.
+    var chronologicallyOrderedSteps: [SequenceStep] {
+        steps.enumerated()
+            .sorted { lhs, rhs in
+                if lhs.element.startOffsetMilliseconds == rhs.element.startOffsetMilliseconds {
+                    return lhs.offset < rhs.offset
+                }
+                return lhs.element.startOffsetMilliseconds < rhs.element.startOffsetMilliseconds
+            }
+            .map(\.element)
+    }
+
+    var isValid: Bool {
+        guard !steps.isEmpty,
+              repeatPauseMilliseconds.isFinite,
+              repeatPauseMilliseconds >= 0 else {
+            return false
+        }
+
+        var intervalsByKeyCode: [UInt16: [(start: Double, end: Double)]] = [:]
+
+        for step in steps {
+            guard step.startOffsetMilliseconds.isFinite,
+                  step.startOffsetMilliseconds >= 0,
+                  step.holdDurationMilliseconds.isFinite,
+                  step.holdDurationMilliseconds >= 1,
+                  step.endOffsetMilliseconds.isFinite,
+                  let shortcut = step.shortcut,
+                  !shortcut.isNever,
+                  !shortcut.key.isEmpty else {
+                return false
+            }
+            intervalsByKeyCode[shortcut.keyCode, default: []].append(
+                (step.startOffsetMilliseconds, step.endOffsetMilliseconds)
+            )
+        }
+
+        for intervals in intervalsByKeyCode.values {
+            let ordered = intervals.sorted { lhs, rhs in
+                lhs.start == rhs.start ? lhs.end < rhs.end : lhs.start < rhs.start
+            }
+            for index in 1..<ordered.count where ordered[index].start < ordered[index - 1].end {
+                return false
+            }
+        }
+
+        return true
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id
+        case name
+        case steps
+        case repeatPauseMilliseconds
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decodeIfPresent(UUID.self, forKey: .id) ?? UUID()
+        name = try container.decodeIfPresent(String.self, forKey: .name) ?? "Key Sequence"
+        steps = try container.decodeIfPresent([SequenceStep].self, forKey: .steps) ?? []
+        repeatPauseMilliseconds = try container.decodeIfPresent(
+            Double.self,
+            forKey: .repeatPauseMilliseconds
+        ) ?? Self.defaultRepeatPauseMilliseconds
+    }
+}

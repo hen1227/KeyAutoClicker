@@ -73,13 +73,13 @@ final class NotificationService: ObservableObject, NotificationServiceProtocol {
         keyValueStore: KeyValueStore = UserDefaults.standard,
         timerScheduler: TimerScheduling = SystemTimerScheduler(),
         screenInfo: ScreenInfo = SystemScreenInfo(),
-        windowFactory: NotificationWindowFactory = SystemNotificationWindowFactory(),
+        windowFactory: NotificationWindowFactory? = nil,
         animationRunner: AnimationRunner = SystemAnimationRunner()
     ) {
         self.keyValueStore = keyValueStore
         self.timerScheduler = timerScheduler
         self.screenInfo = screenInfo
-        self.windowFactory = windowFactory
+        self.windowFactory = windowFactory ?? SystemNotificationWindowFactory()
         self.animationRunner = animationRunner
         
         loadSettings()

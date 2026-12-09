@@ -63,14 +63,14 @@ final class SupportPurchaseService: ObservableObject, SupportPurchaseServiceProt
             } else {
                 state.product = nil
                 state.message = SupportPurchaseMessage(
-                    text: "Support purchases are not available yet.",
+                    text: String(localized: "Support purchases are not available yet.", comment: "Support purchase status message."),
                     style: .info
                 )
             }
         } catch {
             state.product = nil
             state.message = SupportPurchaseMessage(
-                text: "Support purchases could not be loaded.",
+                text: String(localized: "Support purchases could not be loaded.", comment: "Support purchase error message."),
                 style: .error
             )
         }
@@ -82,7 +82,7 @@ final class SupportPurchaseService: ObservableObject, SupportPurchaseServiceProt
     func purchaseSupport() async {
         if state.isSupporter {
             state.message = SupportPurchaseMessage(
-                text: "Thanks again. Supporter perks are already unlocked.",
+                text: String(localized: "Thanks again. Supporter perks are already unlocked.", comment: "Support purchase status shown when already purchased."),
                 style: .success
             )
             return
@@ -94,7 +94,7 @@ final class SupportPurchaseService: ObservableObject, SupportPurchaseServiceProt
 
         guard let product = productsByID[supportProductID] else {
             state.message = SupportPurchaseMessage(
-                text: "Support purchases are not available yet.",
+                text: String(localized: "Support purchases are not available yet.", comment: "Support purchase status message."),
                 style: .info
             )
             return
@@ -112,7 +112,7 @@ final class SupportPurchaseService: ObservableObject, SupportPurchaseServiceProt
                 await transaction.finish()
                 await refreshEntitlements()
                 state.message = SupportPurchaseMessage(
-                    text: "Thank you for supporting KeyAutoClicker.",
+                    text: String(localized: "Thank you for supporting KeyAutoClicker.", comment: "Support purchase success message."),
                     style: .success
                 )
 
@@ -121,13 +121,13 @@ final class SupportPurchaseService: ObservableObject, SupportPurchaseServiceProt
 
             case .pending:
                 state.message = SupportPurchaseMessage(
-                    text: "Purchase pending approval.",
+                    text: String(localized: "Purchase pending approval.", comment: "Support purchase pending message."),
                     style: .info
                 )
 
             @unknown default:
                 state.message = SupportPurchaseMessage(
-                    text: "The purchase did not complete.",
+                    text: String(localized: "The purchase did not complete.", comment: "Support purchase fallback error message."),
                     style: .error
                 )
             }
@@ -150,12 +150,14 @@ final class SupportPurchaseService: ObservableObject, SupportPurchaseServiceProt
             await refreshEntitlements()
 
             state.message = SupportPurchaseMessage(
-                text: state.isSupporter ? "Support purchase restored." : "No support purchase was found.",
+                text: state.isSupporter
+                    ? String(localized: "Support purchase restored.", comment: "Restore purchases success message.")
+                    : String(localized: "No support purchase was found.", comment: "Restore purchases status when no purchase exists."),
                 style: state.isSupporter ? .success : .info
             )
         } catch {
             state.message = SupportPurchaseMessage(
-                text: "Purchases could not be restored.",
+                text: String(localized: "Purchases could not be restored.", comment: "Restore purchases error message."),
                 style: .error
             )
         }
@@ -181,7 +183,7 @@ final class SupportPurchaseService: ObservableObject, SupportPurchaseServiceProt
     private func handle(transactionUpdate result: VerificationResult<Transaction>) async {
         guard let transaction = try? checkVerified(result) else {
             state.message = SupportPurchaseMessage(
-                text: "A support purchase update could not be verified.",
+                text: String(localized: "A support purchase update could not be verified.", comment: "Support purchase transaction verification error message."),
                 style: .error
             )
             return
@@ -203,7 +205,7 @@ final class SupportPurchaseService: ObservableObject, SupportPurchaseServiceProt
 
 private struct SupportPurchaseVerificationError: LocalizedError {
     var errorDescription: String? {
-        "The purchase could not be verified."
+        String(localized: "The purchase could not be verified.", comment: "Support purchase verification error description.")
     }
 }
 

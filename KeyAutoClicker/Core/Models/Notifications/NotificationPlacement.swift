@@ -17,11 +17,16 @@ enum NotificationPlacement: String, CaseIterable, Codable {
     
     var displayName: String {
         switch self {
-        case .topLeft: return "Top Left"
-        case .topRight: return "Top Right"
-        case .bottomLeft: return "Bottom Left"
-        case .bottomRight: return "Bottom Right"
-        case .center: return "Center"
+        case .topLeft:
+            return String(localized: "Top Left", comment: "Notification placement option.")
+        case .topRight:
+            return String(localized: "Top Right", comment: "Notification placement option.")
+        case .bottomLeft:
+            return String(localized: "Bottom Left", comment: "Notification placement option.")
+        case .bottomRight:
+            return String(localized: "Bottom Right", comment: "Notification placement option.")
+        case .center:
+            return String(localized: "Center", comment: "Notification placement option.")
         }
     }
     

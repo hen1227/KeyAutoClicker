@@ -98,7 +98,10 @@ final class MacroServiceTests: XCTestCase {
         
         // Then
         XCTAssertEqual(sut.macros.count, 2)
-        XCTAssertEqual(sut.macros.last?.name, "Original Copy")
+        XCTAssertEqual(
+            sut.macros.last?.name,
+            String(localized: "\(macro.name) Copy", comment: "Default duplicated macro name.")
+        )
         XCTAssertNotEqual(sut.macros.first?.id, sut.macros.last?.id)
     }
     

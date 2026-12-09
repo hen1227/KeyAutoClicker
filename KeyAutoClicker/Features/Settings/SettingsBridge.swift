@@ -13,6 +13,7 @@ struct SettingsBridge: View {
 
     var body: some View {
         EmptyView()
+            .allowsHitTesting(false)
             .onAppear {
                 coordinator.openSettingsHandler = { openSettings() }
             }

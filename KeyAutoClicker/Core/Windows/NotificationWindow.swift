@@ -82,13 +82,5 @@ final class NotificationWindow: NSPanel {
         }
     }
     
-    func animateIn() {
-        alphaValue = 1
-        makeKeyAndOrderFront(nil)
-    }
-    
-    func animateOut(completion: @escaping () -> Void) {
-        completion()
-    }
 }
 

@@ -19,7 +19,7 @@ struct HeroTimingPanel: View {
     var body: some View {
         HStack(spacing: 0) {
             field(
-                label: "DELAY",
+                label: "Delay",
                 unit: "ms",
                 text: $delayText,
                 accessibilityIdentifier: "Delay Field"
@@ -50,15 +50,16 @@ struct HeroTimingPanel: View {
     }
 
     private func field(
-        label: String,
-        unit: String,
+        label: LocalizedStringKey,
+        unit: LocalizedStringKey,
         text: Binding<String>,
         accessibilityIdentifier: String?
     ) -> some View {
         VStack(spacing: 4) {
             Text(label)
                 .font(.system(.caption, design: .rounded).weight(.bold))
-                .tracking(2)
+                .textCase(.uppercase)
+                .tracking(0.8)
                 .foregroundStyle(accent)
 
             TextField("", text: text)

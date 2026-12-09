@@ -24,6 +24,8 @@ struct MacroEditorView: View {
         onComplete: ((Macro) async -> Void)?,
         soundService: SoundServiceProtocol,
         notificationService: NotificationServiceProtocol,
+        keySequenceRecorderService: KeySequenceRecorderServiceProtocol,
+        executorService: MacroExecutorServiceProtocol,
         shortcutsUpdateHandler: ((KeyShortcut) -> Void)? = nil
     ) {
         let vm = MacroEditorViewModel(
@@ -32,6 +34,8 @@ struct MacroEditorView: View {
             onComplete: onComplete,
             soundService: soundService,
             notificationService: notificationService,
+            keySequenceRecorderService: keySequenceRecorderService,
+            executorService: executorService,
             shortcutsUpdateHandler: shortcutsUpdateHandler,
             edgeLimitsPreview: EdgeLimitsPreviewWindowController()
         )
@@ -55,9 +59,13 @@ struct MacroEditorView: View {
     // the mouseClick / keyPress paths (the sound column is hidden for textInput).
     private var iterationSoundLabel: String {
         switch viewModel.macro.action.base.type {
-        case .mouseClick: return "On Click"
-        case .keyPress:   return "On Press"
+        case .mouseClick:
+            return String(localized: "On Click", comment: "Sound picker label for mouse-click macros.")
+        case .keyPress:
+            return String(localized: "On Press", comment: "Sound picker label for key-press macros.")
         case .textInput:  return ""
+        case .keySequence:
+            return String(localized: "On Run", comment: "Sound picker label for each key-sequence run.")
         }
     }
 
@@ -66,6 +74,7 @@ struct MacroEditorView: View {
         case .mouseClick: return "cursorarrow.click"
         case .keyPress:   return "keyboard"
         case .textInput:  return ""
+        case .keySequence:return "keyboard.badge.ellipsis"
         }
     }
 
@@ -164,6 +173,7 @@ struct MacroEditorView: View {
                 NSEvent.removeMonitor(monitor)
                 eventMonitor = nil
             }
+            viewModel.cleanupSequenceSession()
         }
     }
 
@@ -171,10 +181,23 @@ struct MacroEditorView: View {
 
     private var headerView: some View {
         HStack {
-            Text("\(viewModel.isNew ? "New" : "Edit") \(viewModel.macro.action.base.name)")
-                .font(.title2)
-                .fontWeight(.semibold)
-                .accessibilityIdentifier("Editor Title")
+            if viewModel.isNew {
+                Text(String(
+                    localized: "New action: \(viewModel.macro.action.base.type.displayName)",
+                    comment: "Macro editor title for a newly created action. The variable is a localized action type name."
+                ))
+                    .font(.title2)
+                    .fontWeight(.semibold)
+                    .accessibilityIdentifier("Editor Title")
+            } else {
+                Text(String(
+                    localized: "Edit action: \(viewModel.macro.action.base.type.displayName)",
+                    comment: "Macro editor title for an existing action. The variable is a localized action type name."
+                ))
+                    .font(.title2)
+                    .fontWeight(.semibold)
+                    .accessibilityIdentifier("Editor Title")
+            }
 
             Spacer()
 
@@ -210,9 +233,10 @@ struct MacroEditorView: View {
             )
 
             VStack(alignment: .leading, spacing: 4) {
-                Text("MACRO")
+                Text("Macro")
                     .font(.system(.caption2, design: .rounded).weight(.bold))
-                    .tracking(1.5)
+                    .textCase(.uppercase)
+                    .tracking(0.8)
                     .foregroundStyle(.secondary)
                 TextField("Untitled Macro", text: $viewModel.macro.name)
                     .textFieldStyle(.plain)
@@ -230,9 +254,10 @@ struct MacroEditorView: View {
             Divider().frame(height: 56)
 
             VStack(alignment: .leading, spacing: 4) {
-                Text("TRIGGER")
+                Text("Trigger")
                     .font(.system(.caption2, design: .rounded).weight(.bold))
-                    .tracking(1.5)
+                    .textCase(.uppercase)
+                    .tracking(0.8)
                     .foregroundStyle(.secondary)
                 HStack(spacing: 6) {
                     KeyShortcutButton(
@@ -251,7 +276,7 @@ struct MacroEditorView: View {
                                 .foregroundColor(.secondary)
                         }
                         .buttonStyle(.plain)
-                        .help("Clear shortcut")
+                        .help(String(localized: "Clear shortcut", comment: "Help text for clearing a macro trigger shortcut."))
                     }
                 }
             }
@@ -259,10 +284,19 @@ struct MacroEditorView: View {
             Divider().frame(height: 56)
 
             VStack(spacing: 6) {
-                Text(viewModel.macro.isEnabled ? "ENABLED" : "DISABLED")
-                    .font(.system(.caption2, design: .rounded).weight(.bold))
-                    .tracking(1.5)
-                    .foregroundStyle(viewModel.macro.isEnabled ? typeAccent : .secondary)
+                if viewModel.macro.isEnabled {
+                    Text("Enabled")
+                        .font(.system(.caption2, design: .rounded).weight(.bold))
+                        .textCase(.uppercase)
+                        .tracking(0.8)
+                        .foregroundStyle(typeAccent)
+                } else {
+                    Text("Disabled")
+                        .font(.system(.caption2, design: .rounded).weight(.bold))
+                        .textCase(.uppercase)
+                        .tracking(0.8)
+                        .foregroundStyle(.secondary)
+                }
                 Toggle("", isOn: $viewModel.macro.isEnabled)
                     .toggleStyle(.switch)
                     .controlSize(.large)
@@ -290,11 +324,11 @@ struct MacroEditorView: View {
         MacroEditorSection("Random Delay", enabled: $viewModel.macro.randomDelay) {
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
-                    Text("\(viewModel.macro.randomDelayRange.lowerBound, specifier: "%.2f")×")
+                    Text("\(LocalizedFormat.decimal(viewModel.macro.randomDelayRange.lowerBound, minFractionDigits: 2, maxFractionDigits: 2))×")
                         .font(.system(.caption, design: .monospaced))
                         .foregroundStyle(.secondary)
                     Spacer()
-                    Text("\(viewModel.macro.randomDelayRange.upperBound, specifier: "%.2f")×")
+                    Text("\(LocalizedFormat.decimal(viewModel.macro.randomDelayRange.upperBound, minFractionDigits: 2, maxFractionDigits: 2))×")
                         .font(.system(.caption, design: .monospaced))
                         .foregroundStyle(.secondary)
                 }
@@ -367,27 +401,36 @@ struct MacroEditorView: View {
                             text: Binding(
                                 get: {
                                     let value = viewModel.macro.repeatCount
-                                    return value == -1 ? "1" : "\(value)"
+                                    return value == -1 ? "1" : LocalizedFormat.decimal(Double(value), maxFractionDigits: 0)
                                 },
                                 set: { newValue in
-                                    if let val = Int(newValue), val >= 1 {
+                                    if let value = LocalizedFormat.double(from: newValue) {
+                                        let val = Int(value)
+                                        if val >= 1 {
                                         viewModel.macro.repeatCount = val
+                                        }
                                     }
                                 }
                             ),
-                            unit: "repeats",
+                            unit: repeatCountUnit,
                             width: 60
                         )
                     }
                 }
 
-                Text(viewModel.macro.repeatCount == -1
-                     ? "No limit — runs until stopped manually."
-                     : "Stops automatically after \(viewModel.macro.repeatCount) repeat\(viewModel.macro.repeatCount == 1 ? "" : "s").")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .fixedSize(horizontal: false, vertical: true)
+                if viewModel.macro.repeatCount == -1 {
+                    Text("No limit — runs until stopped manually.")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else {
+                    Text(repeatLimitDescription)
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
         }
     }
@@ -396,6 +439,23 @@ struct MacroEditorView: View {
         Binding(
             get: { !viewModel.indefiniteRepeatBinding.wrappedValue },
             set: { viewModel.indefiniteRepeatBinding.wrappedValue = !$0 }
+        )
+    }
+
+    private var repeatCountUnit: String {
+        if viewModel.macro.repeatCount == 1 {
+            return String(localized: "repeat", comment: "Singular unit label for repeat count.")
+        }
+        return String(localized: "repeats", comment: "Plural unit label for repeat count.")
+    }
+
+    private var repeatLimitDescription: String {
+        if viewModel.macro.repeatCount == 1 {
+            return String(localized: "Stops automatically after 1 repeat.", comment: "Repeat-limit description for exactly one repeat.")
+        }
+        return String(
+            localized: "Stops automatically after \(viewModel.macro.repeatCount) repeats.",
+            comment: "Repeat-limit description for a number of repeats other than one."
         )
     }
 
@@ -419,10 +479,10 @@ struct MacroEditorView: View {
                             .foregroundStyle(.secondary)
                         UnitTextField(
                             text: Binding(
-                                get: { String(format: "%.0f", viewModel.macro.edgeLimits.threshold) },
-                                set: { if let value = Double($0) { viewModel.updateEdgeThreshold(value) } }
+                                get: { LocalizedFormat.decimal(viewModel.macro.edgeLimits.threshold, maxFractionDigits: 0) },
+                                set: { if let value = LocalizedFormat.double(from: $0) { viewModel.updateEdgeThreshold(value) } }
                             ),
-                            unit: "px",
+                            unit: String(localized: "px", comment: "Abbreviation for pixels."),
                             width: 60
                         )
                         .accessibilityIdentifier("Edge Threshold Field")
@@ -465,7 +525,7 @@ struct MacroEditorView: View {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(alignment: .top, spacing: 16) {
                     soundColumn(
-                        label: "On Start",
+                        label: String(localized: "On Start", comment: "Sound picker label for macro start sounds."),
                         icon: "play.fill",
                         selection: $viewModel.macro.soundOnStart,
                         testAction: { await viewModel.playStartSound() }
@@ -481,7 +541,7 @@ struct MacroEditorView: View {
                     }
                 }
 
-                if !isTextInput && viewModel.macro.soundOnClick != "No Sound" {
+                if !isTextInput && !SoundCatalog.isNoSound(viewModel.macro.soundOnClick) {
                     throttleNotice
                 }
             }
@@ -494,7 +554,7 @@ struct MacroEditorView: View {
         selection: Binding<String>,
         testAction: @escaping () async -> Void
     ) -> some View {
-        let isActive = selection.wrappedValue != "No Sound"
+        let isActive = !SoundCatalog.isNoSound(selection.wrappedValue)
         return HStack(spacing: 8) {
             ZStack {
                 Circle()
@@ -512,7 +572,7 @@ struct MacroEditorView: View {
 
             Picker("", selection: selection) {
                 ForEach(viewModel.availableSounds, id: \.self) { sound in
-                    Text(sound).tag(sound)
+                    Text(SoundCatalog.displayName(for: sound)).tag(sound)
                 }
             }
             .labelsHidden()
@@ -531,7 +591,7 @@ struct MacroEditorView: View {
             }
             .buttonStyle(.borderless)
             .disabled(!isActive)
-            .help("Preview sound")
+            .help(String(localized: "Preview sound", comment: "Help text for previewing a macro sound."))
         }
         .frame(maxWidth: .infinity)
         .animation(.easeInOut(duration: 0.15), value: isActive)
@@ -542,7 +602,7 @@ struct MacroEditorView: View {
             Image(systemName: "info.circle.fill")
                 .font(.caption)
                 .foregroundStyle(typeAccent.opacity(0.75))
-            Text("Sounds throttle to ~13/sec at high rates so they stay audible.")
+            Text("Sounds are limited to about 13 per second at high rates so they remain audible.")
                 .font(.caption2)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)

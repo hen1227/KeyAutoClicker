@@ -8,6 +8,7 @@
 import AppKit
 
 /// Protocol for notification window operations
+@MainActor
 protocol NotificationWindowProtocol: AnyObject {
     func updateContent(with notification: NotificationData)
     func orderFrontRegardless()
@@ -24,6 +25,7 @@ protocol NotificationWindowProtocol: AnyObject {
 extension NotificationWindow: NotificationWindowProtocol {}
 
 /// Factory for creating notification windows
+@MainActor
 protocol NotificationWindowFactory {
     func createWindow(contentRect: NSRect, notification: NotificationData) -> NotificationWindowProtocol
 }

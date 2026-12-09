@@ -7,6 +7,7 @@
 
 import Combine
 
+@MainActor
 protocol SoundServiceProtocol: AnyObject {
     var availableSounds: [String] { get }
     

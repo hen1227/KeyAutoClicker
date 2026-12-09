@@ -8,6 +8,7 @@
 import Combine
 import Foundation
 
+@MainActor
 protocol NotificationServiceProtocol: AnyObject {
     // Observable state
     var activeNotificationsPublisher: AnyPublisher<[UUID: NotificationData], Never> { get }

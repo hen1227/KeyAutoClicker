@@ -9,7 +9,8 @@ import XCTest
 import AppKit
 @testable import KeyAutoClicker
 
-class InputListenerTests: XCTestCase {
+@MainActor
+final class InputListenerTests: XCTestCase {
     
     var sut: InputListener! // System Under Test
     

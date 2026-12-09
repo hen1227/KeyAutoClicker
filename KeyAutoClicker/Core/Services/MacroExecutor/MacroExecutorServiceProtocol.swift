@@ -8,6 +8,7 @@
 import Combine
 import Foundation
 
+@MainActor
 protocol MacroExecutorServiceProtocol: AnyObject {
     var activeExecutionsPublisher: AnyPublisher<[UUID: Bool], Never> { get }
     var isExecutionBlocked: Bool { get }
@@ -16,4 +17,6 @@ protocol MacroExecutorServiceProtocol: AnyObject {
     func stopAllMacros()
     func isActive(_ macro: Macro) -> Bool
     func setExecutionBlocked(_ blocked: Bool)
+    func acquireExecutionBlock() -> UUID
+    func releaseExecutionBlock(_ token: UUID)
 }

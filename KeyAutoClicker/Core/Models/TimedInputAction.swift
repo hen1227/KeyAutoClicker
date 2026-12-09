@@ -22,6 +22,9 @@ struct TimedInputAction: Codable {
     }
     
     var description: String {
-        String(format: "%.3fs: %@", timestamp, action.description)
+        String(
+            localized: "\(LocalizedFormat.decimal(timestamp, minFractionDigits: 3, maxFractionDigits: 3))s: \(action.description)",
+            comment: "Timed input action description. The first variable is seconds since sequence start."
+        )
     }
 }

@@ -22,6 +22,9 @@ struct ActionEditorView: View {
             case .textInput:
                 TextInputEditorView(viewModel: viewModel)
 
+            case .keySequence:
+                KeySequenceEditorView(viewModel: viewModel)
+
                 // MARK: Other potential actions for future updates
 //            case .sequence:
 //                Text("Sequence settings not yet implemented")

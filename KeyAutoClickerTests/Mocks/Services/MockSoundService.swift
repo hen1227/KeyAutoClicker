@@ -17,7 +17,7 @@ final class MockSoundService: SoundServiceProtocol {
     
     // You can copy the real list or use a simplified one for testing
     let availableSounds: [String] = [
-        "No Sound", "Ping", "Basso", "Glass"
+        SoundCatalog.noSoundID, "Ping", "Basso", "Glass"
     ]
     
     // MARK: - Testable Properties

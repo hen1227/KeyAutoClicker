@@ -15,10 +15,12 @@ struct TextInputAction: MacroAction, Equatable {
     var icon: String { "text.cursor" }
 
     var description: String {
-        if text.isEmpty { return "Type (empty)" }
+        if text.isEmpty {
+            return String(localized: "Type (empty)", comment: "Macro action description when no text has been entered.")
+        }
         let preview = text.prefix(30).replacingOccurrences(of: "\n", with: "⏎")
         let suffix = text.count > 30 ? "…" : ""
-        return "Type \"\(preview)\(suffix)\""
+        return String(localized: "Type \"\(preview)\(suffix)\"", comment: "Macro action description showing a preview of the text to type.")
     }
 
     init() {}

@@ -62,10 +62,11 @@ struct SettingsView: View {
                             viewModel.prepareSupportModalPresentation()
                             isShowingSupportModal = true
                         } label: {
-                            Label(
-                                viewModel.supportPurchaseState.isSupporter ? "Supported" : "Support",
-                                systemImage: viewModel.supportPurchaseState.isSupporter ? "heart.fill" : "heart"
-                            )
+                            if viewModel.supportPurchaseState.isSupporter {
+                                Label("Supported", systemImage: "heart.fill")
+                            } else {
+                                Label("Support", systemImage: "heart")
+                            }
                         }
                         .controlSize(.large)
                         .buttonStyle(.borderedProminent)
@@ -210,7 +211,7 @@ struct SettingsView: View {
                                     Image(systemName: "play.circle")
                                 }
                                 .buttonStyle(.plain)
-                                .help("Test Sound")
+                                .help(String(localized: "Test Sound", comment: "Help text for playing a sample settings sound."))
                             }
                         }
                     }
@@ -277,11 +278,19 @@ struct SettingsView: View {
                                 .foregroundColor(viewModel.hasAccessibilityPermission ? .green : .yellow)
 
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(viewModel.hasAccessibilityPermission ? "System Access Granted" : "System Access Required")
-                                    .font(.headline)
-                                Text(viewModel.hasAccessibilityPermission ? "KeyAutoClicker can control your computer." : "Required for clicking and typing.")
-                                    .font(.caption)
-                                    .foregroundColor(.secondary)
+                                if viewModel.hasAccessibilityPermission {
+                                    Text("System Access Granted")
+                                        .font(.headline)
+                                    Text("KeyAutoClicker can control your computer.")
+                                        .font(.caption)
+                                        .foregroundColor(.secondary)
+                                } else {
+                                    Text("System Access Required")
+                                        .font(.headline)
+                                    Text("Required for clicking and typing.")
+                                        .font(.caption)
+                                        .foregroundColor(.secondary)
+                                }
                             }
 
                             Spacer()

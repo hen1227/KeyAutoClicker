@@ -7,6 +7,7 @@
 
 import AppKit
 
+@MainActor
 protocol InputListenerProtocol: AnyObject {
     // MARK: - Shortcut Management
     func register(shortcut: KeyShortcut, action: @escaping () -> Void)

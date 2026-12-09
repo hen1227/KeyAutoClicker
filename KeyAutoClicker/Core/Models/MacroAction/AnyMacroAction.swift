@@ -1,3 +1,5 @@
+import Foundation
+
 //
 //  AnyMacroAction.swift
 //  KeyAutoClicker
@@ -23,13 +25,16 @@ struct AnyMacroAction: Codable {
         switch base.type {
         case .mouseClick:
             try container.encode("mouseClick", forKey: .type)
-            try container.encode(base as! MouseClickAction, forKey: .data)
+            try container.encode(try cast(MouseClickAction.self), forKey: .data)
         case .keyPress:
             try container.encode("keyPress", forKey: .type)
-            try container.encode(base as! KeyPressAction, forKey: .data)
+            try container.encode(try cast(KeyPressAction.self), forKey: .data)
         case .textInput:
             try container.encode("textInput", forKey: .type)
-            try container.encode(base as! TextInputAction, forKey: .data)
+            try container.encode(try cast(TextInputAction.self), forKey: .data)
+        case .keySequence:
+            try container.encode("keySequence", forKey: .type)
+            try container.encode(try cast(SequenceAction.self), forKey: .data)
 //        case .sequence:
 //            try container.encode("sequence", forKey: .type)
 //            try container.encode(base as! SequenceAction, forKey: .data)
@@ -59,6 +64,8 @@ struct AnyMacroAction: Codable {
             base = try container.decode(KeyPressAction.self, forKey: .data)
         case "textInput":
             base = try container.decode(TextInputAction.self, forKey: .data)
+        case "keySequence":
+            base = try container.decode(SequenceAction.self, forKey: .data)
 //        case "sequence":
 //            base = try container.decode(SequenceAction.self, forKey: .data)
 //        case "mouseMove":
@@ -77,6 +84,19 @@ struct AnyMacroAction: Codable {
     var description: String {
         base.description
     }
+
+    private func cast<T: MacroAction>(_ type: T.Type) throws -> T {
+        guard let typedAction = base as? T else {
+            throw EncodingError.invalidValue(
+                base,
+                EncodingError.Context(
+                    codingPath: [],
+                    debugDescription: "Action type \(base.type.rawValue) did not match \(T.self)."
+                )
+            )
+        }
+        return typedAction
+    }
 }
 
 extension AnyMacroAction: Equatable {
@@ -91,6 +111,9 @@ extension AnyMacroAction: Equatable {
             return l == r
         case .textInput:
             guard let l = lhs.base as? TextInputAction, let r = rhs.base as? TextInputAction else { return false }
+            return l == r
+        case .keySequence:
+            guard let l = lhs.base as? SequenceAction, let r = rhs.base as? SequenceAction else { return false }
             return l == r
         }
     }

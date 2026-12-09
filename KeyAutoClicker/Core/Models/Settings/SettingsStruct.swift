@@ -10,7 +10,7 @@ import Foundation
 struct SettingsStruct: Codable, Equatable {
     // General Settings
     var startWithSystem: Bool = false
-    var showInMenuBar: Bool = true
+    var showInMenuBar: Bool = false
     var showInDock: Bool = true
     var keepRunningOnClose: Bool = false
     
@@ -52,7 +52,7 @@ struct SettingsStruct: Codable, Equatable {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         
         startWithSystem = try container.decodeIfPresent(Bool.self, forKey: .startWithSystem) ?? false
-        showInMenuBar = try container.decodeIfPresent(Bool.self, forKey: .showInMenuBar) ?? true
+        showInMenuBar = try container.decodeIfPresent(Bool.self, forKey: .showInMenuBar) ?? false
         showInDock = try container.decodeIfPresent(Bool.self, forKey: .showInDock) ?? true
         
         // Migration: Check for old key if new key missing

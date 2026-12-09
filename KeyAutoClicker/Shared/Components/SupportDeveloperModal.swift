@@ -42,8 +42,8 @@ struct SupportDeveloperOption: Identifiable, Hashable {
 
     static let defaultOption = SupportDeveloperOption(
         id: SupportProductIdentifiers.developerTip,
-        title: "Support KeyAutoClicker",
-        subtitle: "One-time tip",
+        title: String(localized: "Support KeyAutoClicker", comment: "Fallback StoreKit product title for supporting the developer."),
+        subtitle: String(localized: "One-time tip", comment: "Fallback StoreKit product subtitle for a one-time support purchase."),
         price: "",
         systemImage: "heart.fill"
     )
@@ -69,22 +69,22 @@ struct SupportDeveloperBenefit: Identifiable {
     static let defaults: [SupportDeveloperBenefit] = [
         SupportDeveloperBenefit(
             id: "badge",
-            title: "Supporter Badge",
-            subtitle: "A tiny thank-you for being one of the real ones",
+            title: String(localized: "Supporter Badge", comment: "Support purchase benefit title."),
+            subtitle: String(localized: "A tiny thank-you for being one of the real ones", comment: "Support purchase benefit subtitle."),
             systemImage: "heart.circle.fill",
             color: .pink
         ),
         SupportDeveloperBenefit(
             id: "developer",
-            title: "Happy Developer",
-            subtitle: "Seriously, this makes my day",
+            title: String(localized: "Happy Developer", comment: "Support purchase benefit title."),
+            subtitle: String(localized: "Seriously, this makes my day", comment: "Support purchase benefit subtitle."),
             systemImage: "face.smiling",
             color: .yellow
         ),
         SupportDeveloperBenefit(
             id: "polish",
-            title: "New features",
-            subtitle: "Funds bug fixes and new macros and settings",
+            title: String(localized: "New features", comment: "Support purchase benefit title."),
+            subtitle: String(localized: "Funds bug fixes and new macros and settings", comment: "Support purchase benefit subtitle."),
             systemImage: "sparkles",
             color: .purple
         )
@@ -401,7 +401,7 @@ struct SupportDeveloperModal: View {
             ProgressView()
                 .controlSize(.small)
 
-            Text("Loading support option...")
+            Text("Loading support option…")
                 .font(.callout.weight(.medium))
                 .foregroundColor(.secondary)
 
@@ -457,9 +457,15 @@ struct SupportDeveloperModal: View {
                 }
 
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(state.isPurchasing ? "Purchasing..." : supportOption.title)
-                        .font(.headline.weight(.bold))
-                        .foregroundColor(.white)
+                    if state.isPurchasing {
+                        Text("Purchasing…")
+                            .font(.headline.weight(.bold))
+                            .foregroundColor(.white)
+                    } else {
+                        Text(supportOption.title)
+                            .font(.headline.weight(.bold))
+                            .foregroundColor(.white)
+                    }
 
                     if !supportOption.subtitle.isEmpty {
                         Text(supportOption.subtitle)
@@ -494,8 +500,10 @@ struct SupportDeveloperModal: View {
     }
 
     private var restoreButton: some View {
-        Button(state.isRestoring ? "Restoring..." : "Restore Purchases") {
+        Button {
             onRestorePurchases()
+        } label: {
+            Text(state.isRestoring ? String(localized: "Restoring…", comment: "Restore purchases in-progress button title.") : String(localized: "Restore Purchases", comment: "Restore purchases button title."))
         }
         .buttonStyle(.link)
         .font(.caption.weight(.semibold))
@@ -599,7 +607,7 @@ struct SupporterBadge: View {
         )
         .shadow(color: Color.pink.opacity(compact ? 0.12 : 0.18), radius: compact ? 4 : 6, x: 0, y: 2)
         .fixedSize()
-        .accessibilityLabel("Supporter badge")
+        .accessibilityLabel(String(localized: "Supporter badge", comment: "Accessibility label for the supporter badge."))
     }
 }
 
@@ -621,8 +629,8 @@ struct SupportHeartButton: View {
                 .shadow(color: Color.pink.opacity(0.22), radius: 8, x: 0, y: 3)
         }
         .buttonStyle(.plain)
-        .help("Support KeyAutoClicker")
-        .accessibilityLabel("Support KeyAutoClicker")
+        .help(String(localized: "Support KeyAutoClicker", comment: "Help text for opening the support modal."))
+        .accessibilityLabel(String(localized: "Support KeyAutoClicker", comment: "Accessibility label for opening the support modal."))
     }
 }
 

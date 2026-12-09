@@ -25,7 +25,8 @@ final class MacroRowViewModel: ObservableObject {
     
     weak var parentViewModel: MacroListViewModel?
     private let macroService: MacroServiceProtocol
-    private let executorService: MacroExecutorServiceProtocol
+    let executorService: MacroExecutorServiceProtocol
+    let keySequenceRecorderService: KeySequenceRecorderServiceProtocol
     let notificationService: NotificationServiceProtocol
     let soundService: SoundServiceProtocol
     private var cancellables = Set<AnyCancellable>()
@@ -54,7 +55,7 @@ final class MacroRowViewModel: ObservableObject {
         if !macro.keyShortcut.isNever {
             return macro.keyShortcut.displayString
         } else {
-            return "No Shortcut"
+            return String(localized: "No Shortcut", comment: "Macro row display when no keyboard shortcut is assigned.")
         }
     }
     
@@ -63,7 +64,14 @@ final class MacroRowViewModel: ObservableObject {
             return formatTypingSpeed(perCharacterDelay: textInputAction.perCharacterDelay)
         }
 
-        return formatCPS(delayMS: macro.delay) + " CPS"
+        if let sequenceAction = macro.action.base as? SequenceAction {
+            return String(
+                localized: "\(LocalizedFormat.decimal(sequenceAction.totalDurationMilliseconds, maxFractionDigits: 0)) ms",
+                comment: "Macro row duration label for a key sequence."
+            )
+        }
+
+        return String(localized: "\(formatCPS(delayMS: macro.delay)) CPS", comment: "Macro row speed label. CPS means clicks per second.")
     }
     
     var repeatText: String {
@@ -71,11 +79,14 @@ final class MacroRowViewModel: ObservableObject {
     }
     
     var hasSounds: Bool {
-        macro.soundOnClick != "No Sound" || macro.soundOnStart != "No Sound"
+        !SoundCatalog.isNoSound(macro.soundOnClick) || !SoundCatalog.isNoSound(macro.soundOnStart)
     }
     
     var canRun: Bool {
         guard macro.isEnabled, !isActive else { return false }
+        if macro.action.base.type == .keySequence {
+            return macro.isValid
+        }
         if macro.action.base.type == .keyPress,
            let kp = macro.action.base as? KeyPressAction {
             return !kp.simulatedKey.isNever
@@ -85,11 +96,11 @@ final class MacroRowViewModel: ObservableObject {
     
     
     var deleteAlertTitle: String {
-        "Delete Macro"
+        String(localized: "Delete Macro", comment: "Delete confirmation dialog title.")
     }
     
     var deleteAlertMessage: String {
-        "Are you sure you want to delete '\(macro.name)'? This action cannot be undone."
+        String(localized: "Are you sure you want to delete '\(macro.name)'? This action cannot be undone.", comment: "Delete confirmation message. The variable is a user-created macro name.")
     }
     
     // MARK: - Initialization
@@ -99,6 +110,7 @@ final class MacroRowViewModel: ObservableObject {
         parentViewModel: MacroListViewModel? = nil,
         macroService: MacroServiceProtocol,
         executorService: MacroExecutorServiceProtocol,
+        keySequenceRecorderService: KeySequenceRecorderServiceProtocol,
         notificationService: NotificationServiceProtocol,
         soundService: SoundServiceProtocol
     ) {
@@ -106,6 +118,7 @@ final class MacroRowViewModel: ObservableObject {
         self.parentViewModel = parentViewModel
         self.macroService = macroService
         self.executorService = executorService
+        self.keySequenceRecorderService = keySequenceRecorderService
         self.notificationService = notificationService
         self.soundService = soundService
         
@@ -229,17 +242,13 @@ final class MacroRowViewModel: ObservableObject {
 
     private func formatTypingSpeed(perCharacterDelay: TimeInterval) -> String {
         guard perCharacterDelay.isFinite, perCharacterDelay > 0 else {
-            return "No delay"
+            return String(localized: "No delay", comment: "Typing speed label when no per-character delay is configured.")
         }
 
         let charactersPerSecond = 1.0 / perCharacterDelay
-        let formatted = String(format: "%.2f", charactersPerSecond)
-        let compactValue = formatted.hasSuffix("00") ? String(Int(charactersPerSecond)) :
-            formatted.hasSuffix("0") ? String(format: "%.1f", charactersPerSecond) :
-            formatted
-        let unit = compactValue == "1" ? "char/sec" : "chars/sec"
+        let compactValue = LocalizedFormat.decimal(charactersPerSecond, maxFractionDigits: 2)
 
-        return "\(compactValue) \(unit)"
+        return String(localized: "\(compactValue) chars/sec", comment: "Typing speed label. The variable is a localized number; chars/sec means characters per second.")
     }
     
     // MARK: - Drag and Drop
