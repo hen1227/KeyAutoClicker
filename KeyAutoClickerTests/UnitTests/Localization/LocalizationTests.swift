@@ -9,6 +9,15 @@ import XCTest
 final class LocalizationTests: XCTestCase {
     private let supportedLanguages = ["es", "fr", "ja", "zh-Hans", "zh-Hant"]
 
+    /// Keys Xcode extracts from `TextField("", …)` placeholders and bare
+    /// interpolations. They carry no prose, are marked "Don't Translate" in the
+    /// catalog, and correctly fall back to the source value at runtime.
+    private let untranslatedKeys: Set<String> = ["", "%@", "%lld", "%@\u{00D7}"]
+
+    private func isMarkedDoNotTranslate(_ entry: [String: Any]) -> Bool {
+        (entry["shouldTranslate"] as? Bool) == false
+    }
+
     private var catalogURL: URL {
         URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
@@ -71,7 +80,14 @@ final class LocalizationTests: XCTestCase {
     }
 
     func testCatalogHasCompleteTranslationsAndNoStaleEntries() throws {
+        var skipped: Set<String> = []
+
         for (key, entry) in try catalogStrings() {
+            if isMarkedDoNotTranslate(entry) {
+                skipped.insert(key)
+                continue
+            }
+
             XCTAssertNotEqual(
                 entry["extractionState"] as? String,
                 "stale",
@@ -101,24 +117,28 @@ final class LocalizationTests: XCTestCase {
                     stringUnit["value"] as? String,
                     "Missing \(language) value for \(key)"
                 )
-                if !key.isEmpty {
-                    XCTAssertFalse(value.isEmpty, "Empty \(language) translation for \(key)")
-                }
+                XCTAssertFalse(value.isEmpty, "Empty \(language) translation for \(key)")
             }
         }
+
+        XCTAssertEqual(
+            skipped,
+            untranslatedKeys,
+            "Unexpected set of \"Don\u{2019}t Translate\" keys"
+        )
     }
 
     func testGrammarSensitiveCompositionsInEveryLanguage() throws {
         let expectedTitles = [
             "es": "Nueva acción: Clic del ratón",
-            "fr": "Nouvelle action : Clic souris",
+            "fr": "Nouvelle action\u{00A0}: Clic souris",
             "ja": "新規アクション：マウスクリック",
             "zh-Hans": "新建操作：鼠标点击",
             "zh-Hant": "新增動作：滑鼠點按"
         ]
         let expectedEdgeMessages = [
             "es": "El cursor alcanzó la zona: esquina superior izquierda",
-            "fr": "Le curseur a atteint la zone : coin supérieur gauche",
+            "fr": "Le curseur a atteint la zone\u{00A0}: coin supérieur gauche",
             "ja": "カーソルが左上隅に到達しました",
             "zh-Hans": "指针已进入区域：左上角",
             "zh-Hant": "游標已進入區域：左上角"
@@ -165,7 +185,7 @@ final class LocalizationTests: XCTestCase {
     }
 
     func testFormatSpecifiersMatchTheSourceLanguage() throws {
-        for (key, entry) in try catalogStrings() {
+        for (key, entry) in try catalogStrings() where !isMarkedDoNotTranslate(entry) {
             let sourceSpecifiers = try formatSpecifiers(in: key)
             let localizations = try XCTUnwrap(
                 entry["localizations"] as? [String: Any]
@@ -189,15 +209,24 @@ final class LocalizationTests: XCTestCase {
     }
 
     func testChineseCoordinateDescriptionsPreserveArgumentOrder() throws {
-        for language in ["zh-Hans", "zh-Hant"] {
+        // The mouse-button name is a noun phrase ("鼠标左键"), so each description
+        // template supplies its own verb. That keeps "mouse down"/"mouse up" from
+        // contradicting a button name that used to read "点击左键".
+        let verbs = [
+            "zh-Hans": (click: "点击", down: "按下", up: "松开"),
+            "zh-Hant": (click: "點按", down: "按下", up: "放開")
+        ]
+
+        for (language, verb) in verbs {
             let click = try localized("Left Click", language: language)
+
             XCTAssertEqual(
                 try localizedFormat(
                     "%@ at (%lld, %lld)",
                     language: language,
                     arguments: click, Int64(120), Int64(340)
                 ),
-                "在 (120, 340) \(click)"
+                "在 (120, 340) \(verb.click)\(click)"
             )
             XCTAssertEqual(
                 try localizedFormat(
@@ -205,7 +234,45 @@ final class LocalizationTests: XCTestCase {
                     language: language,
                     arguments: click, Int64(2), Int64(120), Int64(340)
                 ),
-                "在 (120, 340) \(click) 2 次"
+                "在 (120, 340) \(verb.click)\(click) 2 次"
+            )
+            XCTAssertEqual(
+                try localizedFormat(
+                    "%@ mouse down at (%lld, %lld)",
+                    language: language,
+                    arguments: click, Int64(120), Int64(340)
+                ),
+                "在 (120, 340) \(verb.down)\(click)"
+            )
+            XCTAssertEqual(
+                try localizedFormat(
+                    "%@ mouse up at (%lld, %lld)",
+                    language: language,
+                    arguments: click, Int64(120), Int64(340)
+                ),
+                "在 (120, 340) \(verb.up)\(click)"
+            )
+        }
+    }
+
+    /// French puts a space before `: ; ! ?` and inside `« »`. A plain space lets the
+    /// punctuation wrap onto the next line, so the catalog uses U+00A0 throughout.
+    func testFrenchUsesNonBreakingSpaceBeforeDoublePunctuation() throws {
+        // A plain U+0020 or narrow U+202F before `: ; ! ? »`, or after `«`.
+        let offenders = try NSRegularExpression(
+            pattern: #"\S[ \u202F][:;!?\u00BB]|\u00AB[ \u202F]"#
+        )
+
+        for (key, entry) in try catalogStrings() where !isMarkedDoNotTranslate(entry) {
+            let localizations = try XCTUnwrap(entry["localizations"] as? [String: Any])
+            let localization = try XCTUnwrap(localizations["fr"] as? [String: Any])
+            let stringUnit = try XCTUnwrap(localization["stringUnit"] as? [String: Any])
+            let value = try XCTUnwrap(stringUnit["value"] as? String)
+
+            XCTAssertEqual(
+                offenders.numberOfMatches(in: value, range: NSRange(value.startIndex..., in: value)),
+                0,
+                "French value for \(key) needs U+00A0 before double punctuation: \(value)"
             )
         }
     }
@@ -242,7 +309,19 @@ final class LocalizationTests: XCTestCase {
             "zh-Hant": "2 個巨集執行中"
         ]
 
+        let expectedZero = [
+            "es": "Sin macros activas",
+            "fr": "Aucune macro active",
+            "ja": "実行中のマクロなし",
+            "zh-Hans": "没有正在运行的宏",
+            "zh-Hant": "沒有執行中的巨集"
+        ]
+
         for language in supportedLanguages {
+            XCTAssertEqual(
+                try localized("No active macros", language: language),
+                expectedZero[language]
+            )
             XCTAssertEqual(
                 try localized("1 active macro", language: language),
                 expectedSingular[language]

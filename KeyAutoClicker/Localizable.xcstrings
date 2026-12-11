@@ -2,38 +2,7 @@
   "sourceLanguage" : "en",
   "strings" : {
     "" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : ""
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : ""
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : ""
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : ""
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : ""
-          }
-        }
-      }
+      "shouldTranslate" : false
     },
     "[Backspace]" : {
       "comment" : "Keyboard shortcut display for the Backspace key.",
@@ -59,13 +28,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "[退格]"
+            "value" : "[Backspace]"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "[退格]"
+            "value" : "[Backspace]"
           }
         }
       }
@@ -94,13 +63,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "[清除]"
+            "value" : "[Clear]"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "[清除]"
+            "value" : "[Clear]"
           }
         }
       }
@@ -129,13 +98,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "[删除]"
+            "value" : "[Delete]"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "[刪除]"
+            "value" : "[Delete]"
           }
         }
       }
@@ -269,13 +238,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "[向下翻页]"
+            "value" : "[Page Down]"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "[下一頁]"
+            "value" : "[Page Down]"
           }
         }
       }
@@ -304,13 +273,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "[向上翻页]"
+            "value" : "[Page Up]"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "[上一頁]"
+            "value" : "[Page Up]"
           }
         }
       }
@@ -374,13 +343,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "[空格]"
+            "value" : "[Space]"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "[空白]"
+            "value" : "[Space]"
           }
         }
       }
@@ -421,38 +390,7 @@
       }
     },
     "%@" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@"
-          }
-        }
-      }
+      "shouldTranslate" : false
     },
     "%@ %lldx at (%lld, %lld)" : {
       "comment" : "Macro action description for multiple mouse clicks at an x/y coordinate. Example: Left Click 2x at (100, 200).",
@@ -478,13 +416,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在 (%3$lld, %4$lld) %1$@ %2$lld 次"
+            "value" : "在 (%3$lld, %4$lld) 点击%1$@ %2$lld 次"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在 (%3$lld, %4$lld) %1$@ %2$lld 次"
+            "value" : "在 (%3$lld, %4$lld) 點按%1$@ %2$lld 次"
           }
         }
       }
@@ -513,13 +451,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在当前位置%@ %lld 次"
+            "value" : "在当前位置点击%@ %lld 次"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在目前位置%@ %lld 次"
+            "value" : "在目前位置點按%@ %lld 次"
           }
         }
       }
@@ -548,13 +486,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "随机移动并%@ %lld 次"
+            "value" : "随机移动并点击%@ %lld 次"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "隨機移動並%@ %lld 次"
+            "value" : "隨機移動並點按%@ %lld 次"
           }
         }
       }
@@ -583,13 +521,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在 (%2$lld, %3$lld) %1$@"
+            "value" : "在 (%2$lld, %3$lld) 点击%1$@"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在 (%2$lld, %3$lld) %1$@"
+            "value" : "在 (%2$lld, %3$lld) 點按%1$@"
           }
         }
       }
@@ -618,13 +556,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在当前位置%@"
+            "value" : "在当前位置点击%@"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在目前位置%@"
+            "value" : "在目前位置點按%@"
           }
         }
       }
@@ -752,19 +690,19 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@：押下（%lld, %lld）"
+            "value" : "%@：ボタンを押す（%lld, %lld）"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@：在 (%2$lld, %3$lld) 按下鼠标按钮"
+            "value" : "在 (%2$lld, %3$lld) 按下%1$@"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@：在 (%2$lld, %3$lld) 按下滑鼠按鈕"
+            "value" : "在 (%2$lld, %3$lld) 按下%1$@"
           }
         }
       }
@@ -787,19 +725,19 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@：解放（%lld, %lld）"
+            "value" : "%@：ボタンを離す（%lld, %lld）"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@：在 (%2$lld, %3$lld) 松开鼠标按钮"
+            "value" : "在 (%2$lld, %3$lld) 松开%1$@"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@：在 (%2$lld, %3$lld) 放開滑鼠按鈕"
+            "value" : "在 (%2$lld, %3$lld) 放開%1$@"
           }
         }
       }
@@ -967,50 +905,19 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "随机移动并%@"
+            "value" : "随机移动并点击%@"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "隨機移動並%@"
+            "value" : "隨機移動並點按%@"
           }
         }
       }
     },
     "%@×" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@×"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@×"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@×"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@×"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@×"
-          }
-        }
-      }
+      "shouldTranslate" : false
     },
     "%@s: %@" : {
       "comment" : "Timed input action description. The first variable is seconds since sequence start.",
@@ -1024,7 +931,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ s : %@"
+            "value" : "%@ s : %@"
           }
         },
         "ja" : {
@@ -1048,38 +955,7 @@
       }
     },
     "%lld" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld"
-          }
-        }
-      }
+      "shouldTranslate" : false
     },
     "%lld active macros" : {
       "comment" : "Bottom bar status when a number of macros other than one is active.",
@@ -1542,7 +1418,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Action : %@"
+            "value" : "Action : %@"
           }
         },
         "ja" : {
@@ -1783,7 +1659,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Voulez-vous vraiment supprimer « %@ » ? Cette action est irréversible."
+            "value" : "Voulez-vous vraiment supprimer « %@ » ? Cette action est irréversible."
           }
         },
         "ja" : {
@@ -2379,7 +2255,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "インポートするマクロファイルを選択"
+            "value" : "読み込むマクロファイルを選択"
           }
         },
         "zh-Hans" : {
@@ -2836,13 +2712,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "每秒点击次数"
+            "value" : "次/秒"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "每秒點按次數"
+            "value" : "次/秒"
           }
         }
       }
@@ -2859,7 +2735,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Le curseur a atteint la zone : %@"
+            "value" : "Le curseur a atteint la zone : %@"
           }
         },
         "ja" : {
@@ -3171,7 +3047,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zone désactivée : %@"
+            "value" : "Zone désactivée : %@"
           }
         },
         "ja" : {
@@ -3280,7 +3156,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "JSON形式のマクロファイルをこのウィンドウ内にドロップすると、すぐにインポートできます。"
+            "value" : "JSON形式のマクロファイルをこのウィンドウ内にドロップすると、すぐに読み込めます。"
           }
         },
         "zh-Hans" : {
@@ -3342,7 +3218,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Arrêt d’urgence :"
+            "value" : "Arrêt d’urgence :"
           }
         },
         "ja" : {
@@ -3480,7 +3356,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Modifier l’action : %@"
+            "value" : "Modifier l’action : %@"
           }
         },
         "ja" : {
@@ -3689,7 +3565,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zone activée : %@"
+            "value" : "Zone activée : %@"
           }
         },
         "ja" : {
@@ -3895,7 +3771,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Exportation réussie !"
+            "value" : "Exportation réussie !"
           }
         },
         "ja" : {
@@ -3930,7 +3806,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Échec de la vérification des autorisations : %@"
+            "value" : "Échec de la vérification des autorisations : %@"
           }
         },
         "ja" : {
@@ -3965,7 +3841,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Échec de la création du fichier temporaire : %@"
+            "value" : "Échec de la création du fichier temporaire : %@"
           }
         },
         "ja" : {
@@ -4000,7 +3876,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Échec de l’exportation : %@"
+            "value" : "Échec de l’exportation : %@"
           }
         },
         "ja" : {
@@ -4035,13 +3911,13 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Échec de l’importation de %@ : %@"
+            "value" : "Échec de l’importation de %@ : %@"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@のインポートに失敗しました：%@"
+            "value" : "%@の読み込みに失敗しました：%@"
           }
         },
         "zh-Hans" : {
@@ -4386,7 +4262,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "開発者が喜びます"
+            "value" : "ハッピーな開発者"
           }
         },
         "zh-Hans" : {
@@ -4449,7 +4325,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zone ignorée : %@"
+            "value" : "Zone ignorée : %@"
           }
         },
         "ja" : {
@@ -4489,7 +4365,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "マクロをインポート"
+            "value" : "マクロを読み込む"
           }
         },
         "zh-Hans" : {
@@ -4523,7 +4399,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "マクロをインポート…"
+            "value" : "マクロを読み込む…"
           }
         },
         "zh-Hans" : {
@@ -4558,7 +4434,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "マクロをインポート"
+            "value" : "マクロを読み込む"
           }
         },
         "zh-Hans" : {
@@ -4586,13 +4462,13 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Importation réussie !"
+            "value" : "Importation réussie !"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "インポートに成功しました！"
+            "value" : "読み込みに成功しました！"
           }
         },
         "zh-Hans" : {
@@ -4627,7 +4503,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "未完了"
+            "value" : "設定未完了"
           }
         },
         "zh-Hans" : {
@@ -4690,7 +4566,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Délai initial : %@ ms"
+            "value" : "Délai initial : %@ ms"
           }
         },
         "ja" : {
@@ -5014,13 +4890,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "点击左键"
+            "value" : "鼠标左键"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "點按左鍵"
+            "value" : "滑鼠左鍵"
           }
         }
       }
@@ -5495,13 +5371,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "点击中键"
+            "value" : "鼠标中键"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "點按中鍵"
+            "value" : "滑鼠中鍵"
           }
         }
       }
@@ -5690,7 +5566,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nouvelle action : %@"
+            "value" : "Nouvelle action : %@"
           }
         },
         "ja" : {
@@ -5818,6 +5694,41 @@
         }
       }
     },
+    "No active macros" : {
+      "comment" : "Bottom bar status when no macro is active.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin macros activas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune macro active"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "実行中のマクロなし"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有正在运行的宏"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒有執行中的巨集"
+          }
+        }
+      }
+    },
     "No delay" : {
       "comment" : "Typing speed label when no per-character delay is configured.",
       "localizations" : {
@@ -5865,7 +5776,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aucune touche sélectionnée : cette macro s’exécutera, mais n’appuiera sur rien. Cliquez ci-dessus pour choisir une touche."
+            "value" : "Aucune touche sélectionnée : cette macro s’exécutera, mais n’appuiera sur rien. Cliquez ci-dessus pour choisir une touche."
           }
         },
         "ja" : {
@@ -5934,7 +5845,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aucune limite : s’exécute jusqu’à un arrêt manuel."
+            "value" : "Aucune limite : s’exécute jusqu’à un arrêt manuel."
           }
         },
         "ja" : {
@@ -6143,7 +6054,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aucun texte saisi : cette macro s’exécutera, mais ne saisira rien."
+            "value" : "Aucun texte saisi : cette macro s’exécutera, mais ne saisira rien."
           }
         },
         "ja" : {
@@ -6212,7 +6123,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Remarque : la touche d’arrêt globale fonctionne même lorsque l’app est en arrière-plan, mais uniquement si les autorisations système sont accordées."
+            "value" : "Remarque : la touche d’arrêt globale fonctionne même lorsque l’app est en arrière-plan, mais uniquement si les autorisations système sont accordées."
           }
         },
         "ja" : {
@@ -6246,7 +6157,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Remarque : vous pouvez désactiver les notifications individuellement pour chaque macro."
+            "value" : "Remarque : vous pouvez désactiver les notifications individuellement pour chaque macro."
           }
         },
         "ja" : {
@@ -6939,7 +6850,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Appuyer sur « %@ »"
+            "value" : "Appuyer sur « %@ »"
           }
         },
         "ja" : {
@@ -7798,7 +7709,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Répétition : %lld fois"
+            "value" : "Répétition : %lld fois"
           }
         },
         "ja" : {
@@ -7833,7 +7744,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Répétition : 1 fois"
+            "value" : "Répétition : 1 fois"
           }
         },
         "ja" : {
@@ -7868,7 +7779,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Répétition : infinie"
+            "value" : "Répétition : infinie"
           }
         },
         "ja" : {
@@ -8039,7 +7950,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Réinitialiser tous les réglages ?"
+            "value" : "Réinitialiser tous les réglages ?"
           }
         },
         "ja" : {
@@ -8156,13 +8067,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "点击右键"
+            "value" : "鼠标右键"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "點按右鍵"
+            "value" : "滑鼠右鍵"
           }
         }
       }
@@ -8323,7 +8234,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "インポートするKeyAutoClickerのマクロファイルを選択"
+            "value" : "読み込むKeyAutoClickerのマクロファイルを選択"
           }
         },
         "zh-Hans" : {
@@ -8346,19 +8257,19 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Seleccionar valor"
+            "value" : "Seleccionar tecla"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sélectionner une valeur"
+            "value" : "Sélectionner une touche"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "値を選択"
+            "value" : "キーを選択"
           }
         },
         "zh-Hans" : {
@@ -8525,7 +8436,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Raccourci : %@"
+            "value" : "Raccourci : %@"
           }
         },
         "ja" : {
@@ -8798,7 +8709,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vitesse : %@ CPS"
+            "value" : "Vitesse : %@ CPS"
           }
         },
         "ja" : {
@@ -8907,7 +8818,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "開始時刻"
+            "value" : "開始位置"
           }
         },
         "zh-Hans" : {
@@ -9034,19 +8945,19 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Permanecer abierta al cerrar"
+            "value" : "Seguir activa al cerrar la ventana"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Rester ouverte après fermeture"
+            "value" : "Rester actif après fermeture"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "閉じても開いたままにする"
+            "value" : "ウィンドウを閉じても実行を続ける"
           }
         },
         "zh-Hans" : {
@@ -9114,7 +9025,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "次の後に停止"
+            "value" : "停止するまでの回数"
           }
         },
         "zh-Hans" : {
@@ -9245,7 +9156,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Arrêt : %@"
+            "value" : "Arrêt : %@"
           }
         },
         "ja" : {
@@ -9454,7 +9365,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Arrête la macro lorsque le curseur atteint la zone : %@"
+            "value" : "Arrête la macro lorsque le curseur atteint la zone : %@"
           }
         },
         "ja" : {
@@ -10318,7 +10229,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Merci pour votre soutien\nà %@"
+            "value" : "Merci de soutenir\n%@"
           }
         },
         "ja" : {
@@ -10874,7 +10785,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Saisir « %@%@ »"
+            "value" : "Saisir « %@%@ »"
           }
         },
         "ja" : {
@@ -11076,13 +10987,13 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Desconocida"
+            "value" : "Desconocido"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Inconnue"
+            "value" : "Inconnu"
           }
         },
         "ja" : {

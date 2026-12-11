@@ -416,6 +416,9 @@ struct MacroListView: View {
 
     private var activeMacroCountText: String {
         let count = viewModel.hasActiveMacros ? viewModel.activeMacroCount : 0
+        if count == 0 {
+            return String(localized: "No active macros", comment: "Bottom bar status when no macro is active.")
+        }
         if count == 1 {
             return String(localized: "1 active macro", comment: "Bottom bar status when exactly one macro is active.")
         }
