@@ -34,16 +34,27 @@ autoclicker,auto clicker,macro,mouse clicker,automation,hotkey,keybind,click,cli
 
 ## What's New
 
-### Starting with v2.2.0
+### v2.3.0
 
 ```
-Key Sequences are here, along with new languages and a smoother setup experience.
+Chinese is here, along with a much easier Accessibility setup.
+
+• Use KeyAutoClicker in Simplified Chinese and Traditional Chinese, joining English, Spanish, French, and Japanese.
+• Find KeyAutoClicker already listed in System Settings > Privacy & Security > Accessibility, instead of adding it yourself with the + button.
+• Follow clearer, non-blocking guidance for Accessibility access, without a pop-up alert interrupting you.
+• Read clearer, more natural wording in Spanish, French, and Japanese.
+• Set shortcuts with VoiceOver and Full Keyboard Access.
+• Enjoy general stability improvements and bug fixes.
+```
+
+### v2.2.0
+
+```
+Key Sequences are here, along with new languages.
 
 • Record a timed keyboard performance or build a sequence one key at a time.
 • Fine-tune each key or shortcut's start time and hold duration, including overlapping inputs, then preview the result before saving.
 • Control the initial delay, pause between runs, repeat count, and timing randomization for each sequence.
-• Use KeyAutoClicker in Spanish, French, Japanese, Simplified Chinese, and Traditional Chinese, in addition to English.
-• Find KeyAutoClicker already listed in System Settings > Privacy & Security > Accessibility, instead of adding it yourself with the + button.
-• Follow clearer, non-blocking guidance for Accessibility access, with permission status refreshed when you return from System Settings.
+• Use KeyAutoClicker in Spanish, French, and Japanese, in addition to English.
 • Enjoy more reliable app launches, Launch at Login behavior, localized number entry, and general stability improvements.
 ```
