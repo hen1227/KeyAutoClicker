@@ -43,7 +43,14 @@ final class AppViewModel: ObservableObject {
         self.inputListener = InputListener()
         self.keySequenceRecorderService = KeySequenceRecorderService()
         
-        self.settingsService = SettingsService(userDefaults: .standard)
+        // UI tests get their own defaults suite, mirroring the separate
+        // Application Support folder StorageService uses below. Without this the
+        // tests read whatever global stop key the developer has configured, so
+        // assertions about default settings fail on a machine that has ever
+        // changed one.
+        self.settingsService = SettingsService(
+            userDefaults: Self.settingsDefaults(processArguments: processArguments)
+        )
         
         self.storageService = StorageService(
             applicationSupportFolderName: isUITesting ? "KeyAutoClicker-UITests" : "KeyAutoClicker"
@@ -74,6 +81,22 @@ final class AppViewModel: ObservableObject {
         checkInitialPermissions()
     }
     
+    /// The defaults store the settings service should read and write.
+    ///
+    /// Under `--uitesting` this is a dedicated suite rather than
+    /// `UserDefaults.standard`, so a test run neither reads nor overwrites the
+    /// real app's settings. `--reset-state` empties that suite first, which is
+    /// what lets tests assert against `SettingsStruct.default`.
+    private static func settingsDefaults(processArguments: [String]) -> UserDefaults {
+        guard processArguments.contains("--uitesting") else { return .standard }
+
+        let suiteName = "KeyAutoClicker-UITests"
+        if processArguments.contains("--reset-state") {
+            UserDefaults.standard.removePersistentDomain(forName: suiteName)
+        }
+        return UserDefaults(suiteName: suiteName) ?? .standard
+    }
+
     // MARK: - Setup
     
     private func setupBindings() {

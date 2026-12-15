@@ -353,7 +353,8 @@ struct MacroListView: View {
                     shortcut: Binding(
                         get: { viewModel.globalStopShortcut },
                         set: { viewModel.globalStopShortcut = $0 }
-                    )
+                    ),
+                    accessibilityIdentifier: "Global Stop Shortcut Compact"
                 )
                 .controlSize(.small)
             }

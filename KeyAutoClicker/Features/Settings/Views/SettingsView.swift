@@ -131,10 +131,13 @@ struct SettingsView: View {
 
                     VStack(spacing: 0) {
                         SettingsRow(title: "Global Stop Key", subtitle: "Stops all running macros immediately", icon: "xmark.octagon") {
-                            KeyShortcutButton(shortcut: Binding(
-                                get: { viewModel.settings.effectiveGlobalStopShortcut },
-                                set: { viewModel.updateGlobalStopShortcut($0) }
-                            ))
+                            KeyShortcutButton(
+                                shortcut: Binding(
+                                    get: { viewModel.settings.effectiveGlobalStopShortcut },
+                                    set: { viewModel.updateGlobalStopShortcut($0) }
+                                ),
+                                accessibilityIdentifier: "Global Stop Shortcut"
+                            )
                         }
                     }
                     .background(Color(nsColor: .controlBackgroundColor))

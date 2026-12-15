@@ -35,10 +35,10 @@ final class MacroEditorUITests: XCTestCase {
         
         // 2. Find Delay field
         let delayField = app.textFields["Delay Field"]
-        XCTAssertTrue(delayField.waitForExistence(timeout: 2))
+        XCTAssertTrue(delayField.waitForExistence(timeout: UITiming.element))
         
         // 3. Type "500"
-        delayField.click()
+        clickWhenReady(delayField)
         delayField.doubleClick()
         delayField.typeKey("a", modifierFlags: .command) // Select All
         delayField.typeText("500")
@@ -50,7 +50,10 @@ final class MacroEditorUITests: XCTestCase {
         // We find the text field that contains the value "2.00"
         let cpsField = app.textFields.containing(NSPredicate(format: "value == '2.00'")).firstMatch
         
-        XCTAssertTrue(cpsField.exists, "Entering 500ms delay should visually update CPS field to 2.00")
+        XCTAssertTrue(
+            cpsField.waitForExistence(timeout: UITiming.element),
+            "Entering 500ms delay should visually update CPS field to 2.00"
+        )
     }
 
     func testEditor_CancelButton_DismissesSheet() {
@@ -58,21 +61,21 @@ final class MacroEditorUITests: XCTestCase {
         XCTAssertTrue(openNewMacroEditor())
         
         // 2. Click Cancel
-        app.buttons["Cancel"].click()
+        clickWhenReady(app.buttons["Cancel"])
         
         // 3. Verify Sheet is gone
         let doneButton = app.buttons["Done"]
         let doesNotExist = NSPredicate(format: "exists == false")
         
         expectation(for: doesNotExist, evaluatedWith: doneButton, handler: nil)
-        waitForExpectations(timeout: 2.0, handler: nil)
+        waitForExpectations(timeout: UITiming.element, handler: nil)
     }
 
     func testKeySequenceEditor_IntegratedControlsExist() {
         XCTAssertTrue(openNewKeySequenceEditor())
 
+        XCTAssertTrue(app.buttons["Record Sequence"].waitForExistence(timeout: UITiming.element))
         XCTAssertTrue(app.otherElements["Sequence Timeline"].exists == false)
-        XCTAssertTrue(app.buttons["Record Sequence"].exists)
         XCTAssertTrue(app.buttons["Add Sequence Key"].exists)
         XCTAssertTrue(app.buttons["Preview Sequence"].exists)
         XCTAssertTrue(app.descendants(matching: .any)["Sequence Timing Section"].exists)
@@ -83,39 +86,33 @@ final class MacroEditorUITests: XCTestCase {
     
     @discardableResult
     func openNewMacroEditor() -> Bool {
-        // Ensure we are at the main list
-        let addMenu = app.buttons["Add Macro"]
-        if addMenu.waitForExistence(timeout: 5) {
-            addMenu.click()
-            let createAutoClicker = app.menuItems["Create Auto Clicker"]
-            if createAutoClicker.waitForExistence(timeout: 2) {
-                createAutoClicker.click()
-            }
-        } else {
-            // Fallback for "Empty State" buttons if your app has them
-            let emptyStateButton = app.buttons["Create Auto Clicker"]
-            if emptyStateButton.waitForExistence(timeout: 2) {
-                emptyStateButton.click()
-            }
-        }
-
-        return app.textFields["Macro Name Field"].waitForExistence(timeout: 3)
+        openEditor(named: "Create Auto Clicker")
     }
 
     @discardableResult
     func openNewKeySequenceEditor() -> Bool {
+        openEditor(named: "Create Key Sequence")
+    }
+
+    /// Opens the new-macro editor through whichever entry point this state has:
+    /// the toolbar menu when macros exist, the empty-state button when none do.
+    /// Both are waited for together, so the live path is never taxed by the
+    /// other one's timeout.
+    private func openEditor(named name: String) -> Bool {
         let addMenu = app.buttons["Add Macro"]
-        if addMenu.waitForExistence(timeout: 5) {
-            addMenu.click()
-            let createSequence = app.menuItems["Create Key Sequence"]
-            guard createSequence.waitForExistence(timeout: 2) else { return false }
-            createSequence.click()
+        let emptyStateButton = app.buttons[name]
+        waitForAny([addMenu, emptyStateButton], timeout: UITiming.launch)
+
+        if addMenu.exists {
+            clickWhenReady(addMenu)
+            let menuItem = app.menuItems[name]
+            guard menuItem.waitForExistence(timeout: UITiming.element) else { return false }
+            menuItem.click()
         } else {
-            let emptyStateButton = app.buttons["Create Key Sequence"]
-            guard emptyStateButton.waitForExistence(timeout: 2) else { return false }
-            emptyStateButton.click()
+            guard emptyStateButton.exists else { return false }
+            clickWhenReady(emptyStateButton)
         }
 
-        return app.textFields["Macro Name Field"].waitForExistence(timeout: 3)
+        return app.textFields["Macro Name Field"].waitForExistence(timeout: UITiming.element)
     }
 }

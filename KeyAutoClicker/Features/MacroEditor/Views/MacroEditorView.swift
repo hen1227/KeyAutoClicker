@@ -265,7 +265,8 @@ struct MacroEditorView: View {
                             get: { viewModel.macro.keyShortcut },
                             set: { viewModel.updateKeyShortcut($0) }
                         ),
-                        prominent: true
+                        prominent: true,
+                        accessibilityIdentifier: "Macro Trigger Shortcut"
                     )
                     if !viewModel.macro.keyShortcut.isNever {
                         Button(action: {
